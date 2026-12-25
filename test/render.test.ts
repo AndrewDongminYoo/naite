@@ -1,0 +1,174 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { analyze } from "../src/analyze.ts";
+import type { RawCommit } from "../src/git.ts";
+import { fillLetter, renderPage } from "../src/render/page.ts";
+import { renderPoster } from "../src/render/ring.ts";
+import { stringsFor } from "../src/render/strings.ts";
+import { cycleName, esc, heat, mix, quantiles, theme } from "../src/render/svg.ts";
+import type { Report } from "../src/report.ts";
+
+function fixture(today = { year: 2026, month: 12, day: 25 }): Report {
+  const raw: RawCommit[] = [];
+  let serial = 0;
+  const add = (repo: string, when: string, subject: string) =>
+    raw.push({
+      repo,
+      hash: `h${serial++}`,
+      email: "me@example.com",
+      author: "Me",
+      when,
+      subject,
+      changes: [{ path: "src/main.ts", ins: 12, del: 4, binary: false }],
+    });
+  add("alpha", "2026-01-05T22:10:00+09:00", "feat: <script>alert(1)</script>");
+  add("alpha", "2026-03-10T09:30:00+09:00", 'fix(ui): quote " and ampersand &');
+  add("beta", "2026-03-11T10:00:00+09:00", "docs: write the guide");
+  add("beta", "2026-06-20T23:55:00+09:00", "chore: tidy");
+  return analyze(raw, new Map([["alpha", "2026-01-05T22:10:00+09:00"]]), {
+    year: 2026,
+    name: "Me & <Co>",
+    authors: ["me@example.com"],
+    today,
+    generatedAt: "2026-12-25T04:00:00.000Z",
+    repositoriesScanned: 2,
+  });
+}
+
+function commitsOn(days: string[]): RawCommit[] {
+  return days.map((day, index) => ({
+    repo: "alpha",
+    hash: `d${index}`,
+    email: "me@example.com",
+    author: "Me",
+    when: `${day}T10:00:00+09:00`,
+    subject: `feat: ${day}`,
+    changes: [],
+  }));
+}
+
+const BASE = { year: 2026, name: "Me", authors: ["me@example.com"], generatedAt: "", repositoriesScanned: 1 };
+
+test("text from the repository is escaped before it reaches the page", () => {
+  const html = renderPage(fixture(), stringsFor("ko"), { letter: null });
+  assert.ok(html.includes("feat: &lt;script&gt;alert(1)&lt;/script&gt;"));
+  assert.ok(!html.includes("<script>alert(1)"));
+  assert.ok(html.includes("Me &amp; &lt;Co&gt;"));
+  assert.ok(!html.includes("Me & <Co>"));
+});
+
+test("the page loads nothing from the network", () => {
+  const html = renderPage(fixture(), stringsFor("ko"), { letter: null });
+  assert.equal(/(?:src|href)\s*=\s*["']?(?:https?:)?\/\//i.test(html), false);
+  assert.equal(/url\(\s*["']?(?:https?:)?\/\//i.test(html), false);
+  assert.equal(/@import/i.test(html), false);
+  assert.equal(/<link\b/i.test(html), false);
+});
+
+test("the section has one ring for every week so far", () => {
+  const report = fixture();
+  const html = renderPage(report, stringsFor("ko"), { letter: null });
+  assert.equal(html.split('class="ring"').length - 1, report.meta.weeks);
+  assert.equal(html.split('class="core-cell"').length - 1, report.meta.weeks);
+  assert.equal(html.split('<figure class="tree"').length - 1, 2);
+});
+
+test("the letter is printed only when one is given, and it is escaped", () => {
+  const without = renderPage(fixture(), stringsFor("ko"), { letter: null });
+  assert.ok(!without.includes('class="letter"'));
+  const withLetter = renderPage(fixture(), stringsFor("ko"), { letter: "첫 문단 <b>\n둘째 줄\n\n둘째 문단\n\nClaude" });
+  assert.ok(withLetter.includes('<div class="letter"><p>첫 문단 &lt;b&gt;<br>둘째 줄</p><p>둘째 문단</p><p class="sig">Claude</p></div>'));
+});
+
+test("a letter quotes numbers from the report", () => {
+  const report = fixture();
+  const s = stringsFor("ko");
+  assert.equal(fillLetter("커밋 {{commits}}개, 저장소 {{ repos }}곳", report, s), "커밋 4개, 저장소 2곳");
+  // The fixture has one commit at 22:10 and one at 23:55.
+  assert.equal(fillLetter("{{hours:21-24}} / {{hours:9-11}} / {{hours:0-24}}", report, s), "2 / 2 / 4");
+  assert.equal(fillLetter("{{topType}} {{topTypeCount}} {{largestRepo}}", report, s), "chore 1 alpha");
+  // Unknown names, impossible ranges and values the report does not hold stay as written.
+  assert.equal(fillLetter("{{unknown}} {{hours:23-2}} {{sessions}}", report, s), "{{unknown}} {{hours:23-2}} {{sessions}}");
+  const html = renderPage(report, s, { letter: "올해 커밋은 {{commits}}개입니다.\n\nClaude" });
+  assert.ok(html.includes("<p>올해 커밋은 4개입니다.</p>"));
+});
+
+test("the streak is called open only when it reaches the day of the run", () => {
+  const s = stringsFor("ko");
+  const days = ["2026-12-23", "2026-12-24", "2026-12-25"];
+  const open = analyze(commitsOn(days), new Map(), { ...BASE, today: { year: 2026, month: 12, day: 25 } });
+  assert.ok(renderPage(open, s, { letter: null }).includes(s.year.streakOpen));
+  const closed = analyze(commitsOn(days), new Map(), { ...BASE, today: { year: 2026, month: 12, day: 27 } });
+  assert.ok(!renderPage(closed, s, { letter: null }).includes(s.year.streakOpen));
+  // A past year ends on December 31, which is not the day of the run.
+  const yearEnd = ["2026-12-29", "2026-12-30", "2026-12-31"];
+  const past = analyze(commitsOn(yearEnd), new Map(), { ...BASE, today: { year: 2027, month: 3, day: 1 } });
+  const html = renderPage(past, s, { letter: null });
+  assert.ok(!html.includes(s.year.streakOpen));
+  assert.ok(html.includes(s.colophon.made("2027년 3월 1일")));
+});
+
+test("the section is visible without the script, and the script starts the growth", () => {
+  const html = renderPage(fixture(), stringsFor("ko"), { letter: null });
+  assert.ok(html.includes('<svg id="ring" class="ring-svg" viewBox'));
+  assert.ok(html.includes('document.getElementById("ring").classList.add("grow")'));
+});
+
+test("both languages render the whole page", () => {
+  const report = fixture();
+  const korean = renderPage(report, stringsFor("ko"), { letter: null });
+  const english = renderPage(report, stringsFor("en"), { letter: null });
+  assert.ok(korean.includes('<html lang="ko">') && korean.includes("2026년의 나이테"));
+  assert.ok(english.includes('<html lang="en">') && english.includes("The rings of 2026"));
+  assert.ok(!english.includes("undefined") && !korean.includes("undefined"));
+});
+
+test("the poster is a standalone SVG document", () => {
+  const svg = renderPoster(fixture(), stringsFor("ko"));
+  assert.ok(svg.startsWith('<?xml version="1.0" encoding="UTF-8"?>'));
+  assert.ok(svg.includes('xmlns="http://www.w3.org/2000/svg"'));
+  assert.ok(svg.trimEnd().endsWith("</svg>"));
+  assert.ok(!svg.includes("data-tip"));
+});
+
+test("numbers read naturally in each language", () => {
+  const ko = stringsFor("ko");
+  const en = stringsFor("en");
+  assert.equal(ko.compact(4_385_373), "439만");
+  assert.equal(ko.compact(438_255), "43.8만");
+  assert.equal(ko.compact(21_092_000), "2,109만");
+  assert.equal(ko.compact(120_000_000), "1.2억");
+  assert.equal(ko.compact(9_999), "9,999");
+  assert.equal(en.compact(4_385_373), "4.4M");
+  assert.equal(ko.percent(0.997), "99.7%");
+  assert.equal(ko.percent(1), "100%");
+  assert.equal(ko.percent(0.004), "0.4%");
+  assert.equal(ko.percent(0.2324), "23%");
+  assert.equal(ko.hourRange(10, 3), "10시~13시");
+  assert.equal(ko.hourRange(22, 3), "22시~1시");
+  assert.equal(ko.hourRange(21, 3), "21시~24시");
+  assert.equal(en.hourRange(21, 3), "21:00–24:00");
+});
+
+test("drawing helpers", () => {
+  assert.equal(esc(`a<b>&"c"\nd`), "a&lt;b&gt;&amp;&quot;c&quot;&#10;d");
+  assert.equal(mix("#000000", "#ffffff", 0.5), "#808080");
+  assert.equal(mix("#102030", "#405060", 0), "#102030");
+  assert.equal(cycleName(2026), "丙午");
+  assert.equal(cycleName(2024), "甲辰");
+  const cuts = quantiles([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 5);
+  assert.deepEqual(cuts, [3, 5, 7, 9]);
+  assert.notEqual(heat(0, cuts), heat(1, cuts));
+  assert.notEqual(heat(1, cuts), heat(10, cuts));
+  // Each of the five groups has its own step.
+  assert.equal(new Set([1, 4, 6, 8, 10].map((value) => heat(value, cuts))).size, 5);
+});
+
+test("a heat map of mostly equal days keeps the common value light", () => {
+  const values = [1, 1, 1, 1, 1, 1, 1, 1, 1, 50];
+  const cuts = quantiles(values, 5);
+  assert.deepEqual(cuts, [1]);
+  assert.equal(heat(1, cuts), theme.wood[1]);
+  assert.equal(heat(50, cuts), theme.wood[5]);
+  assert.equal(heat(7, []), theme.wood[1]);
+});
