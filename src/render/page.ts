@@ -140,7 +140,8 @@ export function renderPage(report: Report, s: Strings, options: PageOptions): st
   const today = dayFromIndex(meta.year, meta.lastDay).iso;
   const pastYear = Number(meta.generatedOn.slice(0, 4)) > meta.year;
   const widestHour = Math.round((geometry.widest * 24) / geometry.samples) % 24;
-  const span = s.weekRange(dayFromIndex(meta.year, meta.firstWeek * 7).iso, today);
+  // The span the page covers: from January 1, or from the day the tree was planted.
+  const span = s.weekRange(plantedOn ?? dayFromIndex(meta.year, meta.firstWeek * 7).iso, today);
   const center = meta.firstWeek > 0 ? s.centerPlanted : s.centerJanuary;
   const bark = pastYear ? s.barkYearEnd : s.barkThisWeek;
   // The quietest three hours are named only when one window is quieter than every other.
@@ -185,7 +186,7 @@ ${tree ? `<a class="back" href="${esc(tree.back)}">← ${esc(s.tree.back)}</a>` 
 </header>
 <div class="core"><h3>${esc(s.coreTitle)}</h3><div class="scroll-x">${renderCoreSample(report, s, geometry)}</div><p class="fig-note">${esc(s.coreNote(s.hour(widestHour), center))}</p></div>
 <div class="tiles">
-${tile(s.number(totals.commits), s.tiles.commits, s.weekRange(`${meta.year}-01-01`, today))}
+${tile(s.number(totals.commits), s.tiles.commits, span)}
 ${tile(s.number(totals.activeDays), s.tiles.activeDays, s.tiles.activeDaysNote(s.number(elapsed)))}
 ${thirdTile}
 ${report.streak ? tile(s.number(report.streak.days), s.tiles.streak, `${s.date(report.streak.start)} ~ ${s.date(report.streak.end)}`, s.tiles.streakUnit) : ""}
