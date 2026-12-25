@@ -33,6 +33,7 @@ h1{font-family:var(--serif);font-weight:400;font-size:clamp(44px,5.2vw,74px);lin
 .actions button,.actions a{font:inherit;color:var(--ink-2);background:none;border:0;border-bottom:1px solid var(--ink-3);padding:0 0 1px;cursor:pointer;text-decoration:none}
 .actions button:hover,.actions a:hover{color:var(--ink);border-color:var(--ink)}
 .ring-wrap{min-width:0}
+.grow-caption{min-height:1.6em;margin-top:-6px;text-align:center;font-family:var(--mono);font-size:12.5px;letter-spacing:.02em;color:var(--ink-3);font-variant-numeric:tabular-nums}
 .dial-label{font-size:21px!important}
 .dial-callout{font-size:23px!important;fill:var(--ink)!important}
 
@@ -151,7 +152,7 @@ th{font-weight:600;color:var(--ink-2)}
 }
 @media print{
   html{background-image:none}
-  .actions,#tip{display:none}
+  .actions,#tip,.grow-caption{display:none}
   .sec,.fig,.tree{break-inside:avoid}
   .grow .ring,.grow .bark,.grow .core-line{animation:none}
 }

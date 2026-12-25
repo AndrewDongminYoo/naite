@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { analyze } from "../src/analyze.ts";
 import type { RawCommit } from "../src/git.ts";
+import { CLIENT } from "../src/render/client.ts";
 import { fillLetter, renderPage } from "../src/render/page.ts";
 import { renderPoster } from "../src/render/ring.ts";
 import { stringsFor } from "../src/render/strings.ts";
@@ -112,6 +113,15 @@ test("the section is visible without the script, and the script starts the growt
   const html = renderPage(fixture(), stringsFor("ko"), { letter: null });
   assert.ok(html.includes('<svg id="ring" class="ring-svg" viewBox'));
   assert.ok(html.includes('document.getElementById("ring").classList.add("grow")'));
+});
+
+test("the client script is valid JavaScript", () => {
+  // The script is a string inside a template literal. A lost backslash there breaks every tooltip.
+  assert.doesNotThrow(() => new Function(CLIENT));
+  const html = renderPage(fixture(), stringsFor("ko"), { letter: null });
+  const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1] as string);
+  assert.equal(inline.length, 2);
+  for (const script of inline) assert.doesNotThrow(() => new Function(script));
 });
 
 test("both languages render the whole page", () => {

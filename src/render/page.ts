@@ -100,6 +100,7 @@ export function renderPage(report: Report, s: Strings, options: PageOptions): st
   // The last day the report covers. For a past year this is December 31, not the day of the run.
   const today = dayFromIndex(meta.year, meta.lastDay).iso;
   const widestHour = Math.round((geometry.widest * 24) / geometry.samples) % 24;
+  const span = s.weekRange(`${meta.year}-01-01`, today);
   let sectionNumber = 0;
   const section = (title: string, lead: string, body: string): string => {
     sectionNumber++;
@@ -117,11 +118,11 @@ ${meta.name ? `<div class="byline">${esc(meta.name)}</div>` : ""}
 <p class="finding">${esc(s.finding(s.hourRange(rhythm.windowStart, 3), s.percent(rhythm.windowShare)))}</p>
 <div class="actions"><button type="button" id="regrow">${esc(s.regrow)}</button><a href="ring.svg">${esc(s.poster)}</a></div>
 </div>
-<div class="ring-wrap">${renderRing(report, s, geometry)}<script>document.getElementById("ring").classList.add("grow")</script></div>
+<div class="ring-wrap">${renderRing(report, s, geometry)}<script>document.getElementById("ring").classList.add("grow")</script><div id="grow-caption" class="grow-caption" data-span="${esc(span)}">${esc(span)}</div></div>
 </header>
 <div class="core"><h3>${esc(s.coreTitle)}</h3><div class="scroll-x">${renderCoreSample(report, s, geometry)}</div><p class="fig-note">${esc(s.coreNote(s.hour(widestHour)))}</p></div>
 <div class="tiles">
-${tile(s.number(totals.commits), s.tiles.commits, `${s.date(`${meta.year}-01-01`)} ~ ${s.date(today)}`)}
+${tile(s.number(totals.commits), s.tiles.commits, span)}
 ${tile(s.number(totals.activeDays), s.tiles.activeDays, s.tiles.activeDaysNote(s.number(elapsed)))}
 ${tile(s.number(totals.repos), s.tiles.repos, s.tiles.reposNote(s.number(totals.bornRepos)))}
 ${report.streak ? tile(s.number(report.streak.days), s.tiles.streak, `${s.date(report.streak.start)} ~ ${s.date(report.streak.end)}`, s.tiles.streakUnit) : ""}

@@ -62,11 +62,41 @@ export const CLIENT = `
 
   const ring = document.getElementById("ring");
   const regrow = document.getElementById("regrow");
+  const caption = document.getElementById("grow-caption");
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let ticker = 0;
+
+  // Name each week while its ring appears. The step matches the animation delay in the stylesheet.
+  function narrate() {
+    if (!ring || !caption) return;
+    const span = caption.getAttribute("data-span");
+    window.clearInterval(ticker);
+    if (still) {
+      caption.textContent = span;
+      return;
+    }
+    const weeks = Array.from(ring.querySelectorAll(".ring"))
+      .sort((a, b) => Number(a.getAttribute("data-w")) - Number(b.getAttribute("data-w")))
+      .map((node) => node.getAttribute("data-tip").split("\\n")[0]);
+    let index = 0;
+    ticker = window.setInterval(() => {
+      if (index >= weeks.length) {
+        window.clearInterval(ticker);
+        caption.textContent = span;
+        return;
+      }
+      caption.textContent = weeks[index];
+      index += 1;
+    }, 28);
+  }
+
+  narrate();
   if (ring && regrow) {
     regrow.addEventListener("click", () => {
       ring.classList.remove("grow");
       void ring.getBoundingClientRect();
       ring.classList.add("grow");
+      narrate();
     });
   }
 })();
