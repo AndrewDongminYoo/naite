@@ -393,3 +393,50 @@ test("the quietest three hours are named when one window is the quietest", () =>
   const html = renderPage(report, s, { letter: null });
   assert.ok(html.includes("가장 조용했던 세 시간은 3시~6시입니다."));
 });
+
+test("the forest names the trees that stand out", () => {
+  const s = stringsFor("ko");
+  const at = (repo: string, day: string, index: number): RawCommit => ({
+    repo,
+    hash: `${repo}-${day}-${index}`,
+    email: "me@example.com",
+    author: "Me",
+    when: `${day}T10:00:00+09:00`,
+    subject: `feat: ${repo} ${index}`,
+    changes: [],
+  });
+  const raw: RawCommit[] = [];
+  // Elder: old, six commits on six days. Bulk: planted in March, eight commits on two days.
+  for (let n = 0; n < 6; n++) raw.push(at("elder", `2026-0${n + 1}-10`, n));
+  for (let n = 0; n < 8; n++) raw.push(at("bulk", n < 4 ? "2026-03-02" : "2026-03-03", n));
+  // Sprout: planted last week, five commits on one day. It grows fastest for its age.
+  for (let n = 0; n < 5; n++) raw.push(at("sprout", "2026-12-22", n));
+  const report = analyze(
+    raw,
+    new Map([
+      ["elder", "2019-04-01T10:00:00+09:00"],
+      ["bulk", "2026-03-02T10:00:00+09:00"],
+      ["sprout", "2026-12-22T10:00:00+09:00"],
+    ]),
+    { ...BASE, today: { year: 2026, month: 12, day: 25 } },
+  );
+  const html = renderPage(report, s, { letter: null, links: new Map([["sprout", "trees/sprout.html"]]) });
+  const records = html.slice(html.indexOf('<div class="records"'), html.indexOf("<details>"));
+  const names = [...records.matchAll(/class="record-name"[^>]*>([^<]+)</g)].map((match) => match[1]);
+  // Largest, steadiest, fastest growing, oldest, youngest.
+  assert.deepEqual(names, ["bulk", "elder", "sprout", "elder", "sprout"]);
+  assert.ok(records.includes(s.forest.largestNote("8")));
+  assert.ok(records.includes(s.forest.steadiestNote("6")));
+  // Sprout was planted in week 50 of 52, so it has lived two weeks: five commits in two weeks.
+  assert.ok(records.includes(s.forest.fastestNote("3")));
+  assert.ok(records.includes(s.forest.plantedOn("2019년 4월 1일")));
+  assert.ok(records.includes('<a class="record-name" href="trees/sprout.html">sprout</a>'));
+  // A page about one repository has no records.
+  const repo = report.repos[0];
+  assert.ok(repo);
+  const treePage = renderPage(report, s, {
+    letter: null,
+    tree: { repo, back: "../index.html", previous: null, next: null },
+  });
+  assert.ok(!treePage.includes('<div class="records"'));
+});

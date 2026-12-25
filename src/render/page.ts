@@ -75,6 +75,48 @@ function repoTable(report: Report, s: Strings, links?: Map<string, string>): str
   return `<details><summary>${esc(s.forest.table)}</summary><div class="table-scroll"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div></details>`;
 }
 
+/** The repository that is first by `score`. Ties go to the one that comes first in the report. */
+function best(repos: RepoStat[], score: (repo: RepoStat) => number): RepoStat | null {
+  let winner: RepoStat | null = null;
+  for (const repo of repos) if (!winner || score(repo) > score(winner)) winner = repo;
+  return winner;
+}
+
+/** Five trees that stand out: the largest, the steadiest, the fastest growing, the oldest and the youngest. */
+function forestRecords(report: Report, s: Strings, links?: Map<string, string>): string {
+  const repos = report.repos;
+  if (repos.length < 2) return "";
+  const weeksAlive = (repo: RepoStat): number => Math.max(1, report.meta.weeks - repo.firstWeek);
+  const dated = repos.filter((repo) => repo.born !== null);
+  const largest = best(repos, (repo) => repo.commits);
+  const steadiest = best(repos, (repo) => repo.activeDays);
+  const fastest = best(repos, (repo) => repo.commits / weeksAlive(repo));
+  // A date in ISO form sorts as text, so the day number of the birth serves as the score.
+  const dayNumber = (repo: RepoStat): number => Date.parse(`${repo.born}T00:00:00Z`) / 86_400_000;
+  const oldest = best(dated, (repo) => -dayNumber(repo));
+  const youngest = best(dated, dayNumber);
+  const card = (label: string, repo: RepoStat | null, note: string): string => {
+    if (!repo) return "";
+    const href = links?.get(repo.name);
+    const name = href
+      ? `<a class="record-name" href="${esc(href)}">${esc(repo.name)}</a>`
+      : `<span class="record-name">${esc(repo.name)}</span>`;
+    return `<div class="record"><h3>${esc(label)}</h3>${name}<span class="record-note">${esc(note)}</span></div>`;
+  };
+  const cards = [
+    card(s.forest.largest, largest, largest ? s.forest.largestNote(s.number(largest.commits)) : ""),
+    card(s.forest.steadiest, steadiest, steadiest ? s.forest.steadiestNote(s.number(steadiest.activeDays)) : ""),
+    card(
+      s.forest.fastest,
+      fastest,
+      fastest ? s.forest.fastestNote(s.number(fastest.commits / weeksAlive(fastest))) : "",
+    ),
+    card(s.forest.oldest, oldest, oldest?.born ? s.forest.plantedOn(s.fullDate(oldest.born)) : ""),
+    card(s.forest.youngest, youngest, youngest?.born ? s.forest.plantedOn(s.fullDate(youngest.born)) : ""),
+  ].join("");
+  return `<div class="records" aria-label="${esc(s.forest.records)}">${cards}</div>`;
+}
+
 /**
  * Replace `{{name}}` placeholders in a letter with numbers from the report,
  * so that the letter stays true when the page is generated again.
@@ -272,7 +314,7 @@ ${tile(s.compact(totals.filesTouched), s.tiles.files, s.tiles.filesNote)}
     forest = section(
       s.forest.title,
       s.forest.lead(s.number(totals.repos), s.number(totals.bornRepos)),
-      `${renderForest(report, s, options.links)}<p class="fig-note">${esc(forestNotes.join(" "))}</p>${repoTable(report, s, options.links)}`,
+      `${renderForest(report, s, options.links)}<p class="fig-note">${esc(forestNotes.join(" "))}</p>${forestRecords(report, s, options.links)}${repoTable(report, s, options.links)}`,
       "forest",
     );
   }

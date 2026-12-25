@@ -94,6 +94,12 @@ h2{font-family:var(--serif);font-weight:400;font-size:clamp(30px,3.4vw,42px);lin
 .tree-count{font-variant-numeric:tabular-nums;color:var(--ink-2)}
 .tree-origin{color:var(--ink-3);font-size:11.5px}
 .tree:hover .tree-name{color:var(--seal)}
+.records{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:20px 24px;margin-top:44px}
+.record{border-top:1px solid var(--line);padding-top:12px;min-width:0}
+.record h3{font-size:12.5px;font-weight:600;letter-spacing:.04em;color:var(--ink-2);margin:0 0 6px}
+.record-name{display:block;font-family:var(--mono);font-size:13px;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+a.record-name:hover{color:var(--seal)}
+.record-note{font-size:12.5px;color:var(--ink-3)}
 .tree-link{color:inherit;text-decoration:none;border-radius:8px}
 .tree-link:focus-visible{outline:2px solid var(--seal);outline-offset:4px}
 .moon{display:inline-block;width:9px;height:9px;margin-left:4px;vertical-align:-1px;color:var(--ink-2)}
@@ -165,6 +171,7 @@ th{font-weight:600;color:var(--ink-2)}
   .scroll-x>svg{min-width:760px}
   .tiles{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:14px}
   .shapes{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .records{grid-template-columns:repeat(2,minmax(0,1fr))}
   .sec{padding-top:72px}
 }
 @media (max-width:520px){
