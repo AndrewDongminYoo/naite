@@ -1,0 +1,149 @@
+# naite
+
+Draw a year of git history as the cross-section of a tree.
+
+`naite` (나이테) is the Korean word for tree rings.
+The tool reads every repository you point it at, and it draws one page that shows where the year went.
+
+- The angle is the hour of the day. Midnight is at the top and time runs clockwise.
+- One ring is one week. January is at the pith and the current week is under the bark.
+- A ring is thicker toward the hours that held more commits that week.
+
+A tree grows wider on the side that gets the light.
+This one grows wider toward the hours you worked.
+
+## Run it
+
+Node.js 24 or later runs the TypeScript sources directly.
+There is nothing to build and there are no runtime dependencies.
+
+```bash
+node src/cli.ts --root ~/code
+open out/2026/index.html
+```
+
+A fuller example:
+
+```bash
+node src/cli.ts \
+  --year 2026 \
+  --root ~/code/personal \
+  --repo ~/.dotfiles \
+  --author-email me@example.com \
+  --author-email 12345+me@users.noreply.github.com \
+  --name "My Name" \
+  --lang en \
+  --letter ./letter.txt
+```
+
+## Options
+
+| Option                   | Meaning                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------- |
+| `--year <yyyy>`          | Year to draw. The default is the current year, drawn up to today.                     |
+| `--root <dir>`           | Directory whose child repositories are read. Repeatable. The default is the current directory. |
+| `--repo <dir>`           | One more repository. Repeatable.                                                      |
+| `--author-email <email>` | Author who counts as "mine". Repeatable. The default is `git config user.email`.      |
+| `--all-authors`          | Count every author.                                                                   |
+| `--name <text>`          | Name printed on the page. The default is `git config user.name`.                      |
+| `--lang <ko\|en>`        | Language of the page. The default is `ko`.                                            |
+| `--sessions <dir>`       | Claude Code transcript directory. The default is `~/.claude/projects`.                |
+| `--no-sessions`          | Do not read transcripts.                                                              |
+| `--letter <file>`        | Plain-text letter printed at the end. Blank lines separate paragraphs.                |
+| `--out <dir>`            | Output directory. The default is `./out/<year>`.                                      |
+
+## Output
+
+| File          | Content                                                              |
+| ------------- | -------------------------------------------------------------------- |
+| `index.html`  | The page. One file. It makes no network request.                     |
+| `ring.svg`    | The cross-section alone on paper, with a title block. It prints.     |
+| `report.json` | The aggregated numbers behind both.                                  |
+
+The page has these parts:
+
+1. The cross-section, with a core sample taken along its widest direction.
+2. The shape of a day: commits by hour, by weekday and hour, and the direction each month leaned.
+3. The shape of the year: a calendar, the months, the longest streak and the busiest day.
+4. The forest: one small tree for each repository. The number of rings is its age in weeks and the area follows its commit count.
+5. The work: commit types, scopes, languages.
+6. Claude Code sessions, when transcripts are found.
+7. A letter, when you give one.
+
+## What is counted
+
+- Every non-merge commit on every ref except the stash and notes.
+- The hour is the author date in the time zone the author recorded. Nothing is converted.
+- A commit is counted once when its hash repeats, or when the repository, author, author date and subject all repeat. The second rule removes the copies that a rebase or a cherry-pick leaves on another branch.
+- Only the authors you name are counted. The page lists how many commits by other authors were left out.
+- Line counts leave out lock files, generated sources, build output and binary files. The patterns are in `src/classify.ts`.
+- A week is seven days counted from January 1. It is not an ISO week.
+- A linked worktree or a submodule holds a `.git` file and repeats history, so it is skipped.
+- Two repositories with the same directory name are shown with their parent directory in front.
+
+## Claude Code sessions
+
+When `~/.claude/projects` exists, the tool reads the session transcripts in it and adds a section about them.
+
+- A line of a session counts only when it ran inside a repository that is being read, or inside a `--root` directory.
+- The working directory is checked on every line, because a session can move to another directory. Lines from any other directory are not counted.
+- The home directory holds everything else on the machine. As a `--repo` it matches only a session started exactly there, and as a `--root` it matches nothing.
+- Only counts are kept: sessions, typed requests, tool calls by name, skills, subagents, models, output tokens and working time. No message text is stored or printed.
+- Working time is the time between lines that are no more than five minutes apart.
+- History that a resumed session copies from an older transcript is counted once.
+- The numbers cover only the transcripts that are still on this machine. The page states the span.
+
+## The letter
+
+`--letter` prints a plain-text file as the last section.
+A short final paragraph is set as the signature.
+The letter may quote numbers from the report, so that it stays true when the page is generated again:
+
+| Placeholder             | Value                                           |
+| ----------------------- | ----------------------------------------------- |
+| `{{commits}}`           | Commits counted                                 |
+| `{{repos}}`             | Repositories with a commit                      |
+| `{{bornRepos}}`         | Repositories whose first commit is in this year |
+| `{{activeDays}}`        | Days with a commit                              |
+| `{{streakDays}}`        | Length of the longest streak                    |
+| `{{topType}}`           | Most used commit type                           |
+| `{{topTypeCount}}`      | Commits of that type                            |
+| `{{largestRepo}}`       | Repository with the most commits                |
+| `{{largestRepoCommits}}`| Commits in that repository                      |
+| `{{sessions}}`          | Claude Code sessions                            |
+| `{{prompts}}`           | Typed requests                                  |
+| `{{hours:21-24}}`       | Commits made from 21:00 up to 24:00             |
+
+## Privacy
+
+- `out/` is in `.gitignore`. A report holds repository names and commit subjects, so do not commit one by accident.
+- The page loads no font, script or image from the network. It uses the fonts already on the machine.
+
+## Development
+
+```bash
+bun install
+node --test "test/**/*.test.ts"
+node_modules/.bin/tsc --noEmit
+```
+
+| Path                  | Role                                                          |
+| --------------------- | ------------------------------------------------------------- |
+| `src/git.ts`          | Finds repositories and reads `git log`                        |
+| `src/classify.ts`     | Commit subjects, generated files, languages                   |
+| `src/analyze.ts`      | Turns commits into the report                                 |
+| `src/sessions.ts`     | Reads Claude Code transcripts                                 |
+| `src/rings.ts`        | Geometry of the cross-section                                 |
+| `src/render/`         | SVG, HTML, strings, styles and the client script              |
+| `src/cli.ts`          | Arguments and orchestration                                   |
+
+### How a ring gets its shape
+
+1. The hourly counts of one week are smoothed around the clock with a Gaussian of 1.25 hours.
+2. The smoothed count is raised to the power 0.6, so that one loud week does not flatten the others.
+3. Every ring also gets the same base thickness all the way around. The base is chosen so that the narrowest radius is half the widest.
+4. The rings are stacked from the pith outward and scaled to fit.
+
+## License
+
+MIT
