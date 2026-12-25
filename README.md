@@ -79,8 +79,8 @@ The page has these parts:
 
 1. The cross-section, with a core sample taken along its widest direction.
 2. The shape of a day: commits by hour, by weekday and hour, and the direction each month leaned.
-3. The shape of the year: a calendar, the months, the longest streak and the busiest day.
-4. The forest: one small tree for each repository. The number of rings is its age in weeks and the area follows its commit count. A moon marks a tree whose busiest three hours fall between 18:00 and 05:00. Select a tree to open the page of that repository.
+3. The shape of the year: a calendar, the months, the longest streak, the busiest day, and a table that names the busiest repositories and the new trees of each month.
+4. The forest: one small tree for each repository. The number of rings is its age in weeks and the area follows its commit count. A moon marks a tree whose busiest three hours fall between 18:00 and 05:00. Select a tree to open the page of that repository. Below the forest are its records: the largest, the steadiest, the fastest growing, the oldest and the youngest tree.
 5. The work: commit types, scopes, languages.
 6. Claude Code sessions, when transcripts are found: requests, tool calls, working time, and the most sessions that worked at the same moment.
 7. A letter, when you give one.
