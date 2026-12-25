@@ -143,8 +143,8 @@ test("a transcript is reduced to counts", async () => {
         model: "claude-test",
         usage: { output_tokens: 7 },
         content: [
-          { type: "tool_use", id: "t2", name: "Skill", input: { skill: "dataviz" } },
-          { type: "tool_use", id: "t3", name: "Agent", input: { subagent_type: "oracle" } },
+          { type: "tool_use", id: "t2", name: "Skill", input: { skill: "example-skill" } },
+          { type: "tool_use", id: "t3", name: "Agent", input: { subagent_type: "example-agent" } },
           { type: "tool_use", id: "t4", name: "mcp__docs__search", input: {} },
         ],
       },
@@ -177,8 +177,8 @@ test("a transcript is reduced to counts", async () => {
     ["Skill", 1],
     ["docs:search", 1],
   ]);
-  assert.deepEqual([...summary.skills.entries()], [["dataviz", 1]]);
-  assert.deepEqual([...summary.agents.entries()], [["oracle", 1]]);
+  assert.deepEqual([...summary.skills.entries()], [["example-skill", 1]]);
+  assert.deepEqual([...summary.agents.entries()], [["example-agent", 1]]);
   // 01:00:00 to 01:04:30 is one stretch of work. The pause before 02:00 is not counted.
   assert.equal(summary.activeMs, 4.5 * 60 * 1000);
 
