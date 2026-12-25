@@ -339,3 +339,57 @@ test("the month-by-month table is on the main page only", () => {
   });
   assert.ok(!treePage.includes('<table class="chronicle">'));
 });
+
+test("a young tree shows only its own months, and a date fits its tile", () => {
+  const s = stringsFor("ko");
+  const whole = fixture();
+  const repo = whole.repos.find((entry) => entry.name === "alpha");
+  assert.ok(repo);
+  // One commit on November 20, in week 46. The page starts at that week.
+  const own = analyze(commitsOn(["2026-11-20"]), new Map([["alpha", "2026-11-20T10:00:00+09:00"]]), {
+    ...BASE,
+    today: { year: 2026, month: 12, day: 25 },
+    firstWeek: 46,
+  });
+  const html = renderPage(own, s, {
+    letter: null,
+    tree: {
+      repo: { ...repo, born: "2026-11-20", bornThisYear: true },
+      back: "../index.html",
+      previous: null,
+      next: null,
+    },
+  });
+  // November and December only.
+  assert.equal(html.split('<svg class="shape"').length - 1, 2);
+  // The planting date is not a plain number, so it takes the smaller size. The commit count does not.
+  assert.ok(html.includes('<div class="tile-num long">11월 20일</div>'));
+  assert.ok(html.includes('<div class="tile-num">1</div>'));
+  // With one commit, most three-hour windows are empty, so no quietest window is named.
+  assert.ok(html.includes("가장 바빴던 세 시간은 8시~11시입니다."));
+  assert.ok(!html.includes("가장 조용했던"));
+});
+
+test("the quietest three hours are named when one window is the quietest", () => {
+  const s = stringsFor("ko");
+  // Every hour has two commits, except hours 3 to 5, which have none.
+  const raw: RawCommit[] = [];
+  let serial = 0;
+  for (let hour = 0; hour < 24; hour++) {
+    if (hour >= 3 && hour <= 5) continue;
+    for (let n = 0; n < 2; n++) {
+      raw.push({
+        repo: "alpha",
+        hash: `q${serial++}`,
+        email: "me@example.com",
+        author: "Me",
+        when: `2026-03-0${n + 1}T${String(hour).padStart(2, "0")}:00:00+09:00`,
+        subject: `feat: hour ${hour} number ${n}`,
+        changes: [],
+      });
+    }
+  }
+  const report = analyze(raw, new Map(), { ...BASE, today: { year: 2026, month: 12, day: 25 } });
+  const html = renderPage(report, s, { letter: null });
+  assert.ok(html.includes("가장 조용했던 세 시간은 3시~6시입니다."));
+});

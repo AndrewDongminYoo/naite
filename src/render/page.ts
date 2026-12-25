@@ -47,8 +47,8 @@ function tile(value: string, label: string, note: string, unit = ""): string {
   const match = /^([\d.,]+)(\D+)$/.exec(value);
   const number = match ? (match[1] as string) : value;
   const suffix = unit || (match ? (match[2] as string) : "");
-  // A date is longer than a count, so it is set smaller to stay inside its tile.
-  return `<div class="tile"><div class="tile-num${number.length > 7 ? " long" : ""}">${esc(number)}${suffix ? `<small>${esc(suffix)}</small>` : ""}</div><div class="tile-label">${esc(label)}</div><div class="tile-note">${esc(note)}</div></div>`;
+  // A date is wider than a count, so anything that is not a plain number is set smaller.
+  return `<div class="tile"><div class="tile-num${/^[\d.,]+$/.test(number) ? "" : " long"}">${esc(number)}${suffix ? `<small>${esc(suffix)}</small>` : ""}</div><div class="tile-label">${esc(label)}</div><div class="tile-note">${esc(note)}</div></div>`;
 }
 
 function figure(title: string, body: string, note = "", wide = false): string {
@@ -143,6 +143,13 @@ export function renderPage(report: Report, s: Strings, options: PageOptions): st
   const span = s.weekRange(dayFromIndex(meta.year, meta.firstWeek * 7).iso, today);
   const center = meta.firstWeek > 0 ? s.centerPlanted : s.centerJanuary;
   const bark = pastYear ? s.barkYearEnd : s.barkThisWeek;
+  // The quietest three hours are named only when one window is quieter than every other.
+  // A young tree has many empty windows, and naming the first of them would say nothing.
+  const windowSums = Array.from({ length: 24 }, (_, start) =>
+    [0, 1, 2].reduce((sum, offset) => sum + (report.byHour[(start + offset) % 24] as number), 0),
+  );
+  const quietest = Math.min(...windowSums);
+  const quietWindow = windowSums.filter((sum) => sum === quietest).length === 1 ? windowSums.indexOf(quietest) : null;
   let sectionNumber = 0;
   const section = (title: string, lead: string, body: string, id = ""): string => {
     sectionNumber++;
@@ -189,8 +196,8 @@ ${tile(s.compact(totals.filesTouched), s.tiles.files, s.tiles.filesNote)}
   const day = section(
     s.day.title,
     s.day.lead(
-      s.hour(rhythm.peakHour),
-      s.hour(rhythm.quietHour),
+      s.hourRange(rhythm.windowStart, 3),
+      quietWindow === null ? null : s.hourRange(quietWindow, 3),
       s.number(rhythm.smallHours),
       s.percent(rhythm.weekendShare),
     ),

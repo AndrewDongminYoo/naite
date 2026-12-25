@@ -189,7 +189,9 @@ export function renderMonthShapes(report: Report, s: Strings): string {
   const radius = 52;
   const out: string[] = [];
   const lastMonth = dayFromIndex(report.meta.year, report.meta.lastDay).month;
-  for (let month = 1; month <= lastMonth; month++) {
+  // A tree planted during the year has no shape for the months before it was planted.
+  const firstMonth = dayFromIndex(report.meta.year, report.meta.firstWeek * 7).month;
+  for (let month = firstMonth; month <= lastMonth; month++) {
     const hours = report.monthHour[month - 1] as number[];
     const total = hours.reduce((sum, value) => sum + value, 0);
     const cx = cell / 2;

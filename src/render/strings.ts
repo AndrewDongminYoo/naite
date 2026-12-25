@@ -87,8 +87,8 @@ const ko = {
 
   day: {
     title: "하루의 모양",
-    lead: (peak: string, quiet: string, small: string, weekend: string): string =>
-      `가장 바쁜 시각은 ${peak}이고, 가장 조용한 시각은 ${quiet}입니다. 자정부터 새벽 6시 사이에 만든 커밋은 ${small}개이고, 주말에 만든 커밋은 전체의 ${weekend}입니다.`,
+    lead: (busy: string, quiet: string | null, small: string, weekend: string): string =>
+      `가장 바빴던 세 시간은 ${busy}${quiet ? `이고, 가장 조용했던 세 시간은 ${quiet}` : ""}입니다. 자정부터 새벽 6시 사이에 만든 커밋은 ${small}개이고, 주말에 만든 커밋은 전체의 ${weekend}입니다.`,
     hours: "시각별 커밋 수",
     weekdays: "요일과 시각",
     months: "달마다 기운 방향",
@@ -296,8 +296,8 @@ const en: Strings = {
 
   day: {
     title: "The shape of a day",
-    lead: (peak, quiet, small, weekend) =>
-      `The busiest hour is ${peak} and the quietest is ${quiet}. ${small} commits were made between midnight and six in the morning, and ${weekend} of all commits were made on a weekend.`,
+    lead: (busy, quiet, small, weekend) =>
+      `The busiest three hours are ${busy}${quiet ? `, and the quietest are ${quiet}` : ""}. ${small} commits were made between midnight and six in the morning, and ${weekend} of all commits were made on a weekend.`,
     hours: "Commits by hour",
     weekdays: "Weekday and hour",
     months: "Which way each month leaned",
