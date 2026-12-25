@@ -1,3 +1,5 @@
+import { readdirSync } from "node:fs";
+import { join, relative, sep } from "node:path";
 import { analyze, dropCopies, type AnalyzeOptions } from "./analyze.ts";
 import type { RawCommit } from "./git.ts";
 import { aliasesFor, redact } from "./redact.ts";
@@ -65,4 +67,25 @@ export function buildSite(input: SiteInput): Map<string, string> {
   });
   files.set("index.html", renderPage(shown, strings, { letter: input.letter, links }));
   return files;
+}
+
+/**
+ * Files under `dir` that are not in `expected`, as paths relative to `dir` with forward slashes.
+ * A redacted run checks this before it writes: a page left by an earlier plain run would be published
+ * beside the redacted ones, under the real name of its repository.
+ */
+export function unexpectedFiles(dir: string, expected: Iterable<string>): string[] {
+  const known = new Set(expected);
+  let entries;
+  try {
+    entries = readdirSync(dir, { recursive: true, withFileTypes: true });
+  } catch {
+    // The directory does not exist yet, so it holds nothing.
+    return [];
+  }
+  return entries
+    .filter((entry) => !entry.isDirectory())
+    .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join("/"))
+    .filter((path) => !known.has(path))
+    .sort();
 }

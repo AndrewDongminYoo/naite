@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { analyze, type AnalyzeOptions } from "../src/analyze.ts";
 import type { RawCommit } from "../src/git.ts";
 import { aliasesFor, redact } from "../src/redact.ts";
 import { stringsFor } from "../src/render/strings.ts";
 import type { Report, SessionReport } from "../src/report.ts";
-import { buildSite } from "../src/site.ts";
+import { buildSite, unexpectedFiles } from "../src/site.ts";
 
 /** Every string below must be absent from a redacted run. Each one appears in the plain run. */
 const PRIVATE = [
@@ -215,4 +218,34 @@ test("public names follow the planting order and stay as wide as the forest need
       ["secret-client-app", "tree-02"],
     ],
   );
+});
+
+test("a redacted run can tell that a directory still holds pages of a plain run", () => {
+  const dir = mkdtempSync(join(tmpdir(), "naite-out-"));
+  const write = (files: Map<string, string>) => {
+    for (const [path, content] of files) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), content);
+    }
+  };
+  const redacted = site(true);
+  // An empty directory, and one that does not exist, hold nothing unexpected.
+  assert.deepEqual(unexpectedFiles(dir, redacted.keys()), []);
+  assert.deepEqual(unexpectedFiles(join(dir, "missing"), redacted.keys()), []);
+
+  // After a plain run, the pages named after the real repositories are still there.
+  write(site(false));
+  assert.deepEqual(unexpectedFiles(dir, redacted.keys()), ["trees/private-notes.html", "trees/secret-client-app.html"]);
+
+  // A file that the system adds can list old file names, so it is reported too.
+  writeFileSync(join(dir, ".DS_Store"), "");
+  assert.equal(unexpectedFiles(dir, redacted.keys()).includes(".DS_Store"), true);
+
+  // A second redacted run into its own directory finds nothing unexpected.
+  const clean = mkdtempSync(join(tmpdir(), "naite-public-"));
+  for (const [path, content] of redacted) {
+    mkdirSync(dirname(join(clean, path)), { recursive: true });
+    writeFileSync(join(clean, path), content);
+  }
+  assert.deepEqual(unexpectedFiles(clean, redacted.keys()), []);
 });

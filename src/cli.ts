@@ -7,7 +7,7 @@ import { DEMO_EMAIL, demoHistory } from "./demo.ts";
 import { discoverRepos, git, readBirth, readCommits, repoNames, type RawCommit } from "./git.ts";
 import { type Language, stringsFor } from "./render/strings.ts";
 import { readSessions, summarizeSessions } from "./sessions.ts";
-import { buildSite } from "./site.ts";
+import { buildSite, unexpectedFiles } from "./site.ts";
 
 const USAGE = `naite: draw a year of git history as the cross-section of a tree
 
@@ -234,6 +234,17 @@ async function main(): Promise<void> {
   const fallback = options.demo ? "demo" : `${options.year}${options.redact ? "-public" : ""}`;
   const out = resolve(options.out ?? join("out", fallback));
   const files = buildSite({ raw, births, report, analyzeOptions, strings, letter, redact: options.redact });
+  if (options.redact) {
+    // Anything already in the directory would be published next to the redacted pages.
+    const left = unexpectedFiles(out, files.keys());
+    if (left.length > 0) {
+      const shown = left.slice(0, 5).join(", ");
+      throw new Error(
+        `${out} holds ${left.length} file(s) that a redacted run does not write (${shown}${left.length > 5 ? ", ..." : ""}). ` +
+          "They may come from a run that was not redacted. Remove them, or pass --out with an empty directory.",
+      );
+    }
+  }
   for (const [path, content] of files) {
     const target = join(out, path);
     mkdirSync(dirname(target), { recursive: true });

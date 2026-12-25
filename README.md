@@ -150,6 +150,9 @@ open out/2026-public/index.html
 | Tools that come from a connected server                  | Counted under `MCP`                                |
 | Counts, dates, hours, standard types, languages, models  | Kept                                               |
 
+A redacted run stops when its output directory already holds a file that it does not write.
+Such a file may be a page from a run that was not redacted, and it would be published with the rest.
+
 The name given with `--name` and the text of `--letter` are yours to choose, and they are printed as you wrote them.
 `ring.svg` holds no repository name in either kind of run.
 
