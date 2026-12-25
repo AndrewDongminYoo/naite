@@ -60,6 +60,8 @@ h2{font-family:var(--serif);font-weight:400;font-size:clamp(30px,3.4vw,42px);lin
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:44px 52px}
 .fig{min-width:0;margin:0}
 .fig + .fig.wide,.grid2 + .fig,.fig.wide + .grid2,.grid2 + .grid2{margin-top:48px}
+.chronicle a{color:inherit;text-decoration:none;border-bottom:1px solid var(--line)}
+.chronicle a:hover{color:var(--seal)}
 
 .chart-axis{font:500 15px var(--sans);fill:var(--ink-3)}
 .chart-value{font:600 16px var(--sans);fill:var(--ink)}
@@ -135,6 +137,13 @@ th,td{text-align:right;padding:5px 10px;border-bottom:1px solid var(--line);whit
 th:first-child,td:first-child{text-align:left;font-family:var(--mono)}
 th{font-weight:600;color:var(--ink-2)}
 .table-scroll{overflow-x:auto}
+.chronicle{margin-top:0;font-size:13.5px}
+.chronicle th,.chronicle td{text-align:left;white-space:normal;vertical-align:top;padding:9px 18px 9px 0}
+.chronicle th:first-child,.chronicle td:first-child{font-family:var(--sans);font-weight:600;white-space:nowrap}
+.chronicle td:nth-child(2){font-variant-numeric:tabular-nums;white-space:nowrap}
+.chronicle td:nth-child(3),.chronicle td:nth-child(4){font-family:var(--mono);font-size:12px;line-height:1.75;color:var(--ink-2)}
+.chronicle td b{font-weight:500;color:var(--ink-3);margin:0 10px 0 5px;font-variant-numeric:tabular-nums}
+.chronicle .pair{white-space:nowrap}
 
 .letter{max-width:640px;margin:0 auto;font-family:var(--serif);font-size:19px;line-height:1.95;letter-spacing:-.03em}
 .letter p + p{margin-top:1.25em}

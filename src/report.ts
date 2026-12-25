@@ -29,7 +29,15 @@ export type RepoStat = {
 
 export type WeekStat = { start: string; end: string; commits: number; top: Pair[] };
 
-export type MonthStat = { commits: number; ins: number; del: number };
+export type MonthStat = {
+  commits: number;
+  ins: number;
+  del: number;
+  /** The repositories with the most commits that month. */
+  top: Pair[];
+  /** Repositories planted that month, in the order they were planted. */
+  planted: string[];
+};
 
 export type LanguageStat = { name: string; kind: string; ins: number; del: number };
 

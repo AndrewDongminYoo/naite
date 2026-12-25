@@ -79,7 +79,11 @@ test("the letter is printed only when one is given, and it is escaped", () => {
   const without = renderPage(fixture(), stringsFor("ko"), { letter: null });
   assert.ok(!without.includes('class="letter"'));
   const withLetter = renderPage(fixture(), stringsFor("ko"), { letter: "첫 문단 <b>\n둘째 줄\n\n둘째 문단\n\nClaude" });
-  assert.ok(withLetter.includes('<div class="letter"><p>첫 문단 &lt;b&gt;<br>둘째 줄</p><p>둘째 문단</p><p class="sig">Claude</p></div>'));
+  assert.ok(
+    withLetter.includes(
+      '<div class="letter"><p>첫 문단 &lt;b&gt;<br>둘째 줄</p><p>둘째 문단</p><p class="sig">Claude</p></div>',
+    ),
+  );
 });
 
 test("a letter quotes numbers from the report", () => {
@@ -90,7 +94,10 @@ test("a letter quotes numbers from the report", () => {
   assert.equal(fillLetter("{{hours:21-24}} / {{hours:9-11}} / {{hours:0-24}}", report, s), "2 / 2 / 4");
   assert.equal(fillLetter("{{topType}} {{topTypeCount}} {{largestRepo}}", report, s), "chore 1 alpha");
   // Unknown names, impossible ranges and values the report does not hold stay as written.
-  assert.equal(fillLetter("{{unknown}} {{hours:23-2}} {{sessions}}", report, s), "{{unknown}} {{hours:23-2}} {{sessions}}");
+  assert.equal(
+    fillLetter("{{unknown}} {{hours:23-2}} {{sessions}}", report, s),
+    "{{unknown}} {{hours:23-2}} {{sessions}}",
+  );
   // A name that every object inherits is not a placeholder.
   assert.equal(fillLetter("{{constructor}} {{toString}}", report, s), "{{constructor}} {{toString}}");
   const html = renderPage(report, s, { letter: "올해 커밋은 {{commits}}개입니다.\n\nClaude" });
@@ -309,4 +316,26 @@ test("trees stand in planting order", () => {
     plantingOrder(report.repos).map((repo) => repo.name),
     ["beta", "alpha"],
   );
+});
+
+test("the month-by-month table is on the main page only", () => {
+  const s = stringsFor("ko");
+  const report = fixture();
+  const html = renderPage(report, s, { letter: null, links: new Map([["alpha", "trees/alpha.html"]]) });
+  assert.ok(html.includes('<table class="chronicle">'));
+  // The fixture covers the year up to December 25, so there are twelve rows.
+  const table = html.slice(
+    html.indexOf('<table class="chronicle">'),
+    html.indexOf("</table>", html.indexOf('<table class="chronicle">')),
+  );
+  assert.equal(table.split("<tr>").length - 1, 13);
+  // Alpha was planted in January and links to its page.
+  assert.ok(table.includes('<td><span class="pair"><a href="trees/alpha.html">alpha</a></span></td>'));
+  const repo = report.repos[0];
+  assert.ok(repo);
+  const treePage = renderPage(report, s, {
+    letter: null,
+    tree: { repo, back: "../index.html", previous: null, next: null },
+  });
+  assert.ok(!treePage.includes('<table class="chronicle">'));
 });

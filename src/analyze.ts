@@ -42,9 +42,7 @@ function bump(map: Map<string, number>, key: string, by = 1): void {
 
 /** Entries sorted by count, then by name so equal counts keep a stable order. */
 export function ranked(map: Map<string, number>, limit = Infinity): Pair[] {
-  return [...map.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, limit);
+  return [...map.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, limit);
 }
 
 function matrix(rows: number, columns: number): number[][] {
@@ -173,8 +171,7 @@ export function analyze(raw: RawCommit[], births: Map<string, string | null>, op
   const { year } = options;
   const totalDays = daysInYear(year);
   if (options.today.year < year) throw new Error(`The year ${year} has not started yet.`);
-  const lastDay =
-    options.today.year > year ? totalDays - 1 : dayOfYear(year, options.today.month, options.today.day);
+  const lastDay = options.today.year > year ? totalDays - 1 : dayOfYear(year, options.today.month, options.today.day);
   const weekCount = weekOfDay(lastDay) + 1;
 
   const copies = dropCopies(raw);
@@ -197,7 +194,8 @@ export function analyze(raw: RawCommit[], births: Map<string, string | null>, op
   const byWeekday = new Array<number>(7).fill(0);
   const weekdayHour = matrix(7, 24);
   const byDay = new Array<number>(totalDays).fill(0);
-  const byMonth = Array.from({ length: 12 }, () => ({ commits: 0, ins: 0, del: 0 }));
+  const monthTotals = Array.from({ length: 12 }, () => ({ commits: 0, ins: 0, del: 0 }));
+  const monthRepos = Array.from({ length: 12 }, () => new Map<string, number>());
   const weekHour = matrix(weekCount, 24);
   const monthHour = matrix(12, 24);
   const weekRepos = Array.from({ length: weekCount }, () => new Map<string, number>());
@@ -235,7 +233,8 @@ export function analyze(raw: RawCommit[], births: Map<string, string | null>, op
     ((weekHour[commit.week] as number[])[commit.hour] as number)++;
     ((monthHour[commit.month - 1] as number[])[commit.hour] as number)++;
     bump(weekRepos[commit.week] as Map<string, number>, commit.repo);
-    const month = byMonth[commit.month - 1] as { commits: number; ins: number; del: number };
+    const month = monthTotals[commit.month - 1] as { commits: number; ins: number; del: number };
+    bump(monthRepos[commit.month - 1] as Map<string, number>, commit.repo);
     month.commits++;
     month.ins += commit.ins;
     month.del += commit.del;
@@ -328,6 +327,15 @@ export function analyze(raw: RawCommit[], births: Map<string, string | null>, op
     };
   });
   repoStats.sort((a, b) => b.commits - a.commits || a.name.localeCompare(b.name));
+
+  const byMonth = monthTotals.map((totals, index) => ({
+    ...totals,
+    top: ranked(monthRepos[index] as Map<string, number>, 3),
+    planted: repoStats
+      .filter((repo) => repo.bornThisYear && repo.born !== null && Number(repo.born.slice(5, 7)) === index + 1)
+      .sort((a, b) => (a.born as string).localeCompare(b.born as string) || a.name.localeCompare(b.name))
+      .map((repo) => repo.name),
+  }));
 
   const total = mine.length;
   const window = busiestWindow(byHour, 3);

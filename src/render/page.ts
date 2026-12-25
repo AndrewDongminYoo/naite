@@ -57,7 +57,9 @@ function figure(title: string, body: string, note = "", wide = false): string {
 
 function chips(pairs: Pair[], s: Strings, mono = false): string {
   return `<div class="chips">${pairs
-    .map(([name, count]) => `<span class="chip${mono ? " mono" : ""}">${esc(name)}<b>${esc(s.number(count))}</b></span>`)
+    .map(
+      ([name, count]) => `<span class="chip${mono ? " mono" : ""}">${esc(name)}<b>${esc(s.number(count))}</b></span>`,
+    )
     .join("")}</div>`;
 }
 
@@ -83,28 +85,31 @@ export function fillLetter(text: string, report: Report, s: Strings): string {
   const topType = report.types[0];
   const values = new Map<string, string | undefined>(
     Object.entries({
-    commits: s.number(report.totals.commits),
-    repos: s.number(report.totals.repos),
-    bornRepos: s.number(report.totals.bornRepos),
-    activeDays: s.number(report.totals.activeDays),
-    streakDays: report.streak ? s.number(report.streak.days) : undefined,
-    topType: topType?.[0],
-    topTypeCount: topType ? s.number(topType[1]) : undefined,
-    largestRepo: largest?.name,
-    largestRepoCommits: largest ? s.number(largest.commits) : undefined,
-    sessions: report.sessions ? s.number(report.sessions.sessions) : undefined,
-    prompts: report.sessions ? s.number(report.sessions.prompts) : undefined,
+      commits: s.number(report.totals.commits),
+      repos: s.number(report.totals.repos),
+      bornRepos: s.number(report.totals.bornRepos),
+      activeDays: s.number(report.totals.activeDays),
+      streakDays: report.streak ? s.number(report.streak.days) : undefined,
+      topType: topType?.[0],
+      topTypeCount: topType ? s.number(topType[1]) : undefined,
+      largestRepo: largest?.name,
+      largestRepoCommits: largest ? s.number(largest.commits) : undefined,
+      sessions: report.sessions ? s.number(report.sessions.sessions) : undefined,
+      prompts: report.sessions ? s.number(report.sessions.prompts) : undefined,
     }),
   );
-  return text.replace(/\{\{\s*([A-Za-z]+)(?::(\d{1,2})-(\d{1,2}))?\s*\}\}/g, (whole, name: string, from?: string, to?: string) => {
-    if (name === "hours" && from !== undefined && to !== undefined) {
-      const start = Number(from);
-      const end = Number(to);
-      if (start >= end || end > 24) return whole;
-      return s.number(report.byHour.slice(start, end).reduce((sum, value) => sum + value, 0));
-    }
-    return values.get(name) ?? whole;
-  });
+  return text.replace(
+    /\{\{\s*([A-Za-z]+)(?::(\d{1,2})-(\d{1,2}))?\s*\}\}/g,
+    (whole, name: string, from?: string, to?: string) => {
+      if (name === "hours" && from !== undefined && to !== undefined) {
+        const start = Number(from);
+        const end = Number(to);
+        if (start >= end || end > 24) return whole;
+        return s.number(report.byHour.slice(start, end).reduce((sum, value) => sum + value, 0));
+      }
+      return values.get(name) ?? whole;
+    },
+  );
 }
 
 /** Paragraphs split on blank lines. A short last paragraph is set as the signature. */
@@ -128,7 +133,9 @@ export function renderPage(report: Report, s: Strings, options: PageOptions): st
   // Days the report covers. A tree planted during the year is measured from the day it was planted.
   const plantedOn = tree?.repo.bornThisYear && tree.repo.born ? tree.repo.born : null;
   const elapsed =
-    meta.lastDay + 1 - (plantedOn ? dayOfYear(meta.year, Number(plantedOn.slice(5, 7)), Number(plantedOn.slice(8, 10))) : 0);
+    meta.lastDay +
+    1 -
+    (plantedOn ? dayOfYear(meta.year, Number(plantedOn.slice(5, 7)), Number(plantedOn.slice(8, 10))) : 0);
   // The last day the report covers. For a past year this is December 31, not the day of the run.
   const today = dayFromIndex(meta.year, meta.lastDay).iso;
   const pastYear = Number(meta.generatedOn.slice(0, 4)) > meta.year;
@@ -223,10 +230,27 @@ ${tile(s.compact(totals.filesTouched), s.tiles.files, s.tiles.filesNote)}
       `<div class="note"><h3>${esc(s.year.latest)}</h3><p>${esc(s.year.firstLead(s.date(last.date), last.time, last.repo))}</p>${subjectList([last.subject])}</div>`,
     );
   }
+  // Month by month: how much, where, and which trees were planted. Only the forest has this table.
+  let chronicle = "";
+  if (!tree) {
+    const lastMonth = dayFromIndex(meta.year, meta.lastDay).month;
+    const named = (name: string): string => {
+      const href = options.links?.get(name);
+      return href ? `<a href="${esc(href)}">${esc(name)}</a>` : esc(name);
+    };
+    const rows = report.byMonth
+      .slice(0, lastMonth)
+      .map(
+        (month, index) =>
+          `<tr><td>${esc(s.month(index + 1))}</td><td>${esc(s.number(month.commits))}</td><td>${month.top.map(([name, count]) => `<span class="pair">${named(name)}<b>${esc(s.number(count))}</b></span>`).join(" ")}</td><td>${month.planted.map((name) => `<span class="pair">${named(name)}</span>`).join(", ")}</td></tr>`,
+      )
+      .join("");
+    chronicle = `<figure class="fig wide"><h3>${esc(s.year.chronicle)}</h3><div class="table-scroll"><table class="chronicle"><thead><tr>${s.year.chronicleColumns.map((column) => `<th>${esc(column)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div></figure>`;
+  }
   const year = section(
     s.year.title,
     yearLead,
-    `<figure class="fig wide cal"><h3>${esc(s.year.calendar)}</h3><div class="scroll-x">${calendarHeat(report, s)}</div>${heatLegend(s)}</figure><div class="grid2">${figure(s.year.months, monthBars(report, s))}<div class="notes">${notes.join("")}</div></div>`,
+    `<figure class="fig wide cal"><h3>${esc(s.year.calendar)}</h3><div class="scroll-x">${calendarHeat(report, s)}</div>${heatLegend(s)}</figure><div class="grid2">${figure(s.year.months, monthBars(report, s))}<div class="notes">${notes.join("")}</div></div>${chronicle}`,
   );
 
   let forest = "";

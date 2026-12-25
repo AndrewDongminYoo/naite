@@ -101,12 +101,15 @@ const ko = {
 
   year: {
     title: "한 해의 모양",
-    lead: (elapsed: string, active: string): string => `올해 지나온 ${elapsed}일 가운데 ${active}일에 커밋이 있었습니다.`,
+    lead: (elapsed: string, active: string): string =>
+      `올해 지나온 ${elapsed}일 가운데 ${active}일에 커밋이 있었습니다.`,
     streak: (start: string, end: string, days: string): string =>
       `가장 긴 연속 기록은 ${start}부터 ${end}까지 ${days}일입니다.`,
     streakOpen: "이 기록은 오늘도 이어지고 있습니다.",
     calendar: "날마다의 커밋",
     months: "달마다의 커밋",
+    chronicle: "달마다의 기록",
+    chronicleColumns: ["달", "커밋", "가장 바빴던 저장소", "그 달에 심은 나무"],
     dayTip: (date: string, weekday: string, count: string): string => `${date} ${weekday}요일\n커밋 ${count}개`,
     monthTip: (month: string, count: string, added: string, removed: string): string =>
       `${month}\n커밋 ${count}개\n추가 ${added}줄, 삭제 ${removed}줄`,
@@ -311,6 +314,8 @@ const en: Strings = {
     streakOpen: "It is still running today.",
     calendar: "Commits by day",
     months: "Commits by month",
+    chronicle: "Month by month",
+    chronicleColumns: ["Month", "Commits", "Busiest repositories", "Planted that month"],
     dayTip: (date, weekday, count) => `${weekday}, ${date}\n${count} commits`,
     monthTip: (month, count, added, removed) => `${month}\n${count} commits\n${added} lines added, ${removed} removed`,
     busiest: "The busiest day",

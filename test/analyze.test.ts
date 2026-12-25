@@ -268,3 +268,30 @@ test("a repository records the start of its busiest three hours", () => {
   // Hours 22, 23 and 0 hold three commits, and no earlier window holds more.
   assert.equal(report.repos[0]?.windowStart, 22);
 });
+
+test("each month names its busiest repositories and the trees planted in it", () => {
+  const births = new Map<string, string | null>([
+    ["alpha", "2026-03-02T10:00:00+09:00"],
+    ["beta", "2026-03-20T10:00:00+09:00"],
+    ["gamma", "2024-01-01T10:00:00+09:00"],
+  ]);
+  const raw = [
+    commit({ repo: "alpha", when: "2026-03-02T10:00:00+09:00" }),
+    commit({ repo: "beta", when: "2026-03-20T10:00:00+09:00" }),
+    commit({ repo: "beta", when: "2026-03-21T10:00:00+09:00" }),
+    commit({ repo: "gamma", when: "2026-04-05T10:00:00+09:00" }),
+  ];
+  const report = analyze(raw, births, OPTIONS);
+  const march = report.byMonth[2];
+  assert.ok(march);
+  assert.equal(march.commits, 3);
+  assert.deepEqual(march.top, [
+    ["beta", 2],
+    ["alpha", 1],
+  ]);
+  assert.deepEqual(march.planted, ["alpha", "beta"]);
+  // Gamma was planted in an earlier year, so April names no new tree.
+  assert.deepEqual(report.byMonth[3]?.planted, []);
+  assert.deepEqual(report.byMonth[3]?.top, [["gamma", 1]]);
+  assert.deepEqual(report.byMonth[0], { commits: 0, ins: 0, del: 0, top: [], planted: [] });
+});
