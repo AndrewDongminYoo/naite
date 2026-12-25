@@ -16,10 +16,12 @@ function monthOfWeek(report: Report, week: number): number {
   return dayFromIndex(report.meta.year, middle).month;
 }
 
-/** Wood color of a ring: darker heartwood at the pith, lighter sapwood outside, banded by month. */
-function woodOf(report: Report, week: number): string {
-  const weeks = report.meta.weeks;
-  const base = mix(theme.heartwood, theme.sapwood, weeks > 1 ? week / (weeks - 1) : 1);
+/**
+ * Wood color of a ring: darker heartwood at the pith, lighter sapwood outside, banded by month.
+ * `position` runs from 0 at the first ring to 1 at the last.
+ */
+function woodOf(report: Report, week: number, position: number): string {
+  const base = mix(theme.heartwood, theme.sapwood, position);
   return monthOfWeek(report, week) % 2 === 0 ? mix(base, theme.grain, 0.13) : base;
 }
 
@@ -30,8 +32,14 @@ function weekTip(report: Report, s: Strings, week: number): string {
   return [s.weekRange(stat.start, stat.end), s.commits(stat.commits), top].filter(Boolean).join("\n");
 }
 
+/** Rings of the main section. Ring `i` is week `report.meta.firstWeek + i`. */
 export function mainGeometry(report: Report): RingGeometry {
-  return buildRings(report.weekHour, { outer: OUTER, core: 7, samples: 72, roundness: 0.5 });
+  return buildRings(report.weekHour.slice(report.meta.firstWeek), {
+    outer: OUTER,
+    core: 7,
+    samples: 72,
+    roundness: 0.5,
+  });
 }
 
 function dial(report: Report, s: Strings): string {
@@ -61,26 +69,24 @@ function dial(report: Report, s: Strings): string {
   out.push(
     `<path d="M${round(ax)} ${round(ay)}A${DIAL} ${DIAL} 0 0 1 ${round(bx)} ${round(by)}" fill="none" stroke="${theme.seal}" stroke-width="4" stroke-linecap="round"/>`,
   );
-  const [cx, cy] = pointAtHour(CENTER, CENTER, DIAL + 66, start + 1.5);
-  const side = cx > CENTER + 60 ? "start" : cx < CENTER - 60 ? "end" : "middle";
-  out.push(
-    `<text x="${round(cx)}" y="${round(cy)}" class="dial-callout" text-anchor="${side}" dominant-baseline="central">${esc(s.hourRange(start, 3))} · ${esc(s.percent(report.rhythm.windowShare))}</text>`,
-  );
   return out.join("");
 }
 
 function sectionBody(report: Report, s: Strings, geometry: RingGeometry, interactive: boolean): string {
   const out: string[] = [];
-  const last = geometry.radii[geometry.radii.length - 1] as number[];
+  const count = geometry.radii.length;
+  const first = report.meta.firstWeek;
+  const last = geometry.radii[count - 1] as number[];
   out.push(`<path class="bark" d="${ringPath(last, CENTER, CENTER, 6)}" fill="${theme.bark}" filter="url(#rough)"/>`);
-  for (let week = geometry.radii.length - 1; week >= 0; week--) {
-    const d = ringPath(geometry.radii[week] as number[], CENTER, CENTER);
-    const firstOfMonth = week > 0 && monthOfWeek(report, week) !== monthOfWeek(report, week - 1);
+  for (let index = count - 1; index >= 0; index--) {
+    const week = first + index;
+    const d = ringPath(geometry.radii[index] as number[], CENTER, CENTER);
+    const firstOfMonth = index > 0 && monthOfWeek(report, week) !== monthOfWeek(report, week - 1);
     const attributes = interactive
-      ? ` class="ring" style="--i:${week}" data-w="${week}" data-tip="${esc(weekTip(report, s, week))}"`
+      ? ` class="ring" style="--i:${index}" data-w="${week}" data-tip="${esc(weekTip(report, s, week))}"`
       : "";
     out.push(
-      `<path${attributes} d="${d}" fill="${woodOf(report, week)}" stroke="${theme.grain}" stroke-opacity="${firstOfMonth ? 0.75 : 0.4}" stroke-width="${firstOfMonth ? 1.1 : 0.7}"/>`,
+      `<path${attributes} d="${d}" fill="${woodOf(report, week, count > 1 ? index / (count - 1) : 1)}" stroke="${theme.grain}" stroke-opacity="${firstOfMonth ? 0.75 : 0.4}" stroke-width="${firstOfMonth ? 1.1 : 0.7}"/>`,
     );
   }
   out.push(`<circle cx="${CENTER}" cy="${CENTER}" r="3.2" fill="${theme.bark}"/>`);
@@ -95,7 +101,7 @@ function sectionBody(report: Report, s: Strings, geometry: RingGeometry, interac
 
 const DEFS = `<defs><filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="11"/><feDisplacementMap in="SourceGraphic" scale="9"/></filter></defs>`;
 
-const TEXT_STYLE = `.dial-label{font:500 17px "Pretendard",-apple-system,"Apple SD Gothic Neo",sans-serif;fill:${theme.inkSoft}}.dial-callout{font:600 19px "Pretendard",-apple-system,"Apple SD Gothic Neo",sans-serif;fill:${theme.ink}}`;
+const TEXT_STYLE = `.dial-label{font:500 17px "Pretendard",-apple-system,"Apple SD Gothic Neo",sans-serif;fill:${theme.inkSoft}}`;
 
 /** The cross-section for the page. Rings carry tooltips. The page script adds the class that grows them in. */
 export function renderRing(report: Report, s: Strings, geometry: RingGeometry): string {
@@ -132,6 +138,8 @@ ${dial(report, s)}${sectionBody(report, s, geometry, false)}
 <text x="90" y="${SIZE + 70}" font-family='${serif}' font-size="64" fill="${theme.ink}">${esc(s.title(report.meta.year))}</text>
 <text x="92" y="${SIZE + 122}" font-family='${sans}' font-size="24" fill="${theme.inkSoft}">${esc(report.meta.name)}</text>
 <text x="92" y="${SIZE + 166}" font-family='${sans}' font-size="20" fill="${theme.inkSoft}">${esc(facts)}</text>
+<rect x="92" y="${SIZE + 196}" width="30" height="4" rx="2" fill="${theme.seal}"/>
+<text x="134" y="${SIZE + 205}" font-family='${sans}' font-size="20" fill="${theme.inkSoft}">${esc(s.busiestKey(s.hourRange(report.rhythm.windowStart, 3), s.percent(report.rhythm.windowShare)))}</text>
 ${seal(report.meta.year, SIZE - 90 - 76, SIZE + 30, 76)}
 </svg>
 `;
@@ -145,20 +153,23 @@ export function renderCoreSample(report: Report, s: Strings, geometry: RingGeome
   const top = 6;
   const height = 44;
   const k = geometry.widest;
+  const count = geometry.radii.length;
+  const first = report.meta.firstWeek;
   const edges = [geometry.core, ...geometry.radii.map((ring) => ring[k] as number)];
   const span = (edges[edges.length - 1] as number) - geometry.core;
   const x = (radius: number) => left + ((radius - geometry.core) / span) * (right - left);
 
   const out: string[] = [];
   let lastLabel = -Infinity;
-  for (let week = 0; week < geometry.radii.length; week++) {
-    const x0 = x(edges[week] as number);
-    const x1 = x(edges[week + 1] as number);
+  for (let index = 0; index < count; index++) {
+    const week = first + index;
+    const x0 = x(edges[index] as number);
+    const x1 = x(edges[index + 1] as number);
     out.push(
-      `<rect class="core-cell" data-w="${week}" data-tip="${esc(weekTip(report, s, week))}" x="${round(x0)}" y="${top}" width="${round(x1 - x0)}" height="${height}" fill="${woodOf(report, week)}" stroke="${theme.grain}" stroke-opacity="0.45" stroke-width="0.6"/>`,
+      `<rect class="core-cell" data-w="${week}" data-tip="${esc(weekTip(report, s, week))}" x="${round(x0)}" y="${top}" width="${round(x1 - x0)}" height="${height}" fill="${woodOf(report, week, count > 1 ? index / (count - 1) : 1)}" stroke="${theme.grain}" stroke-opacity="0.45" stroke-width="0.6"/>`,
     );
     const month = monthOfWeek(report, week);
-    if (week === 0 || month !== monthOfWeek(report, week - 1)) {
+    if (index === 0 || month !== monthOfWeek(report, week - 1)) {
       out.push(
         `<line x1="${round(x0)}" y1="${top + height}" x2="${round(x0)}" y2="${top + height + 7}" stroke="${theme.inkFaint}" stroke-width="1"/>`,
       );
@@ -244,25 +255,37 @@ function treeOf(repo: RepoStat, weeks: number, radius: number, box: number): str
   ].join("");
 }
 
-/** One tree per repository, in planting order. Area follows the commit count. */
-export function renderForest(report: Report, s: Strings): string {
+/** Repositories in the order they were planted: older trees first, then by first commit of the year. */
+export function plantingOrder(repos: RepoStat[]): RepoStat[] {
+  const key = (repo: RepoStat) => (repo.bornThisYear ? `1${repo.first}` : `0${repo.born ?? ""}`);
+  return [...repos].sort((a, b) => key(a).localeCompare(key(b)) || a.name.localeCompare(b.name));
+}
+
+/** True when a repository's busiest three hours lie between 18:00 and 05:00. */
+export function leansToNight(repo: RepoStat): boolean {
+  return repo.windowStart >= 18 || repo.windowStart <= 2;
+}
+
+const MOON = `<svg class="moon" viewBox="0 0 12 12" aria-hidden="true"><path d="M8.4 1.3a5 5 0 1 0 2.4 7.6A4.1 4.1 0 0 1 8.4 1.3Z" fill="currentColor"/></svg>`;
+
+/**
+ * One tree per repository, in planting order. Area follows the commit count.
+ * A tree links to its own page when `links` names one for it.
+ */
+export function renderForest(report: Report, s: Strings, links?: Map<string, string>): string {
   const widest = 84;
   const largest = Math.max(...report.repos.map((repo) => repo.commits));
-  const ordered = [...report.repos].sort((a, b) => {
-    const ka = a.bornThisYear ? `1${a.first}` : `0${a.born ?? ""}`;
-    const kb = b.bornThisYear ? `1${b.first}` : `0${b.born ?? ""}`;
-    return ka.localeCompare(kb) || a.name.localeCompare(b.name);
-  });
-  const trees = ordered.map((repo) => {
+  const trees = plantingOrder(report.repos).map((repo) => {
     const radius = Math.max(4, widest * Math.sqrt(repo.commits / largest));
     const box = Math.ceil(2 * (radius + Math.max(3, radius * 0.08)));
+    const night = leansToNight(repo);
     const tip = s.forest.tip(
       repo.name,
       s.number(repo.commits),
       s.number(repo.ins),
       s.number(repo.del),
       s.number(repo.activeDays),
-      s.hour(repo.peakHour),
+      s.hourRange(repo.windowStart, 3),
       repo.topLanguage,
     );
     const origin = repo.bornThisYear
@@ -270,7 +293,9 @@ export function renderForest(report: Report, s: Strings): string {
       : repo.born
         ? s.forest.since(Number(repo.born.slice(0, 4)))
         : "";
-    return `<figure class="tree" style="width:${Math.max(118, box)}px" data-tip="${esc(tip)}"><svg viewBox="0 0 ${box} ${box}" width="${box}" height="${box}" role="img" aria-label="${esc(repo.name)}">${treeOf(repo, report.meta.weeks, radius, box)}</svg><figcaption><span class="tree-name">${esc(repo.name)}</span><span class="tree-count">${esc(s.number(repo.commits))}</span><span class="tree-origin">${esc(origin)}</span></figcaption></figure>`;
+    const figure = `<figure class="tree" style="width:${Math.max(118, box)}px" data-tip="${esc(tip)}"><svg viewBox="0 0 ${box} ${box}" width="${box}" height="${box}" role="img" aria-label="${esc(repo.name)}">${treeOf(repo, report.meta.weeks, radius, box)}</svg><figcaption><span class="tree-name">${esc(repo.name)}${night ? MOON : ""}</span><span class="tree-count">${esc(s.number(repo.commits))}</span><span class="tree-origin">${esc(origin)}</span></figcaption></figure>`;
+    const href = links?.get(repo.name);
+    return href ? `<a class="tree-link" href="${esc(href)}">${figure}</a>` : figure;
   });
   return `<div class="forest">${trees.join("")}</div>`;
 }

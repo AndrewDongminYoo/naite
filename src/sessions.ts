@@ -11,6 +11,8 @@ export type SessionSummary = {
   first: number;
   last: number;
   activeMs: number;
+  /** Stretches of continuous work as [start, end] times. A pause over five minutes ends a stretch. */
+  stretches: [start: number, end: number][];
   prompts: number;
   commands: number;
   promptTimes: number[];
@@ -123,6 +125,7 @@ export async function readSession(
     first: 0,
     last: 0,
     activeMs: 0,
+    stretches: [],
     prompts: 0,
     commands: 0,
     promptTimes: [],
@@ -135,6 +138,7 @@ export async function readSession(
   };
   const projects = new Map<string, string | null>();
   let project: string | null = null;
+  let stretchStart = 0;
   const stream = createReadStream(file, { encoding: "utf8" });
   const lines = createInterface({ input: stream, crlfDelay: Infinity });
   try {
@@ -208,9 +212,16 @@ export async function readSession(
       }
 
       // Every line marks a moment the session was alive, tool results included.
-      if (summary.first === 0) summary.first = at;
-      if (summary.last !== 0 && at > summary.last && at - summary.last <= IDLE_GAP_MS) {
-        summary.activeMs += at - summary.last;
+      if (summary.first === 0) {
+        summary.first = at;
+        stretchStart = at;
+      }
+      if (summary.last !== 0 && at > summary.last) {
+        if (at - summary.last <= IDLE_GAP_MS) summary.activeMs += at - summary.last;
+        else {
+          summary.stretches.push([stretchStart, summary.last]);
+          stretchStart = at;
+        }
       }
       if (at > summary.last) summary.last = at;
     }
@@ -218,7 +229,9 @@ export async function readSession(
     lines.close();
     stream.destroy();
   }
-  return summary.first !== 0 ? summary : null;
+  if (summary.first === 0) return null;
+  summary.stretches.push([stretchStart, summary.last]);
+  return summary;
 }
 
 /** Transcript files directly inside each project directory. Subagent transcripts sit deeper and are not read. */
@@ -266,6 +279,21 @@ export async function readSessions(
 function localDay(at: number): string {
   const date = new Date(at);
   return isoDate(date.getFullYear(), date.getMonth() + 1, date.getDate());
+}
+
+/** The largest number of stretches that overlap, and the moment that number is first reached. */
+export function peakOverlap(stretches: [number, number][]): { count: number; at: number } | null {
+  const events: [at: number, change: number][] = [];
+  for (const [start, end] of stretches) events.push([start, 1], [end, -1]);
+  // At the same instant a start is counted before an end, so touching stretches overlap.
+  events.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  let open = 0;
+  let best: { count: number; at: number } | null = null;
+  for (const [at, change] of events) {
+    open += change;
+    if (!best || open > best.count) best = { count: open, at };
+  }
+  return best;
 }
 
 function merge(target: Map<string, number>, source: Map<string, number>): void {
@@ -322,6 +350,8 @@ export function summarizeSessions(all: SessionSummary[]): SessionReport | null {
   }
 
   const busiest = ranked(byDay, 1)[0];
+  const peak = peakOverlap(sessions.flatMap((session) => session.stretches));
+  const peakTime = peak ? new Date(peak.at) : null;
   const count = (map: Map<string, number>) => [...map.values()].reduce((sum, value) => sum + value, 0);
   return {
     from: localDay(first),
@@ -348,6 +378,14 @@ export function summarizeSessions(all: SessionSummary[]): SessionReport | null {
     busiestDay: busiest
       ? { date: busiest[0], prompts: busiest[1], sessions: sessionsByDay.get(busiest[0]) ?? 0 }
       : null,
+    peak:
+      peak && peakTime
+        ? {
+            sessions: peak.count,
+            date: localDay(peak.at),
+            time: `${String(peakTime.getHours()).padStart(2, "0")}:${String(peakTime.getMinutes()).padStart(2, "0")}`,
+          }
+        : null,
     longest: longest
       ? {
           project: longest.project,

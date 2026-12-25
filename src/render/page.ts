@@ -1,13 +1,37 @@
-import { dayFromIndex } from "../dates.ts";
-import type { Pair, Report } from "../report.ts";
+import { dayFromIndex, dayOfYear } from "../dates.ts";
+import type { Pair, RepoStat, Report } from "../report.ts";
 import { barList, calendarHeat, heatLegend, hourBars, monthBars, sharePair, weekdayHeat } from "./charts.ts";
 import { CLIENT } from "./client.ts";
-import { mainGeometry, renderCoreSample, renderForest, renderMonthShapes, renderRing, renderSeal } from "./ring.ts";
+import {
+  leansToNight,
+  mainGeometry,
+  renderCoreSample,
+  renderForest,
+  renderMonthShapes,
+  renderRing,
+  renderSeal,
+} from "./ring.ts";
 import type { Strings } from "./strings.ts";
 import { STYLE } from "./style.ts";
 import { cycleName, esc, theme } from "./svg.ts";
 
-export type PageOptions = { letter: string | null };
+/** What a page about one repository needs beyond that repository's own report. */
+export type TreeContext = {
+  /** The repository's entry in the report of all repositories. */
+  repo: RepoStat;
+  /** Link back to the forest on the main page. */
+  back: string;
+  previous: { name: string; href: string } | null;
+  next: { name: string; href: string } | null;
+};
+
+export type PageOptions = {
+  letter: string | null;
+  /** Page of each repository, by name. The forest links its trees to them. */
+  links?: Map<string, string>;
+  /** Set when the page is about one repository. The forest, the sessions and the letter are left out. */
+  tree?: TreeContext;
+};
 
 const LEGEND_ICONS = [
   // A dial with a mark at the top: one turn is one day.
@@ -23,7 +47,8 @@ function tile(value: string, label: string, note: string, unit = ""): string {
   const match = /^([\d.,]+)(\D+)$/.exec(value);
   const number = match ? (match[1] as string) : value;
   const suffix = unit || (match ? (match[2] as string) : "");
-  return `<div class="tile"><div class="tile-num">${esc(number)}${suffix ? `<small>${esc(suffix)}</small>` : ""}</div><div class="tile-label">${esc(label)}</div><div class="tile-note">${esc(note)}</div></div>`;
+  // A date is longer than a count, so it is set smaller to stay inside its tile.
+  return `<div class="tile"><div class="tile-num${number.length > 7 ? " long" : ""}">${esc(number)}${suffix ? `<small>${esc(suffix)}</small>` : ""}</div><div class="tile-label">${esc(label)}</div><div class="tile-note">${esc(note)}</div></div>`;
 }
 
 function figure(title: string, body: string, note = "", wide = false): string {
@@ -36,13 +61,14 @@ function chips(pairs: Pair[], s: Strings, mono = false): string {
     .join("")}</div>`;
 }
 
-function repoTable(report: Report, s: Strings): string {
+function repoTable(report: Report, s: Strings, links?: Map<string, string>): string {
   const head = s.forest.columns.map((column) => `<th>${esc(column)}</th>`).join("");
   const rows = report.repos
-    .map(
-      (repo) =>
-        `<tr><td>${esc(repo.name)}</td><td>${esc(s.number(repo.commits))}</td><td>${esc(s.number(repo.ins))}</td><td>${esc(s.number(repo.del))}</td><td>${esc(s.number(repo.activeDays))}</td><td>${esc(s.date(repo.first))}</td><td>${esc(s.hour(repo.peakHour))}</td><td>${esc(repo.topLanguage ?? "")}</td></tr>`,
-    )
+    .map((repo) => {
+      const href = links?.get(repo.name);
+      const name = href ? `<a href="${esc(href)}">${esc(repo.name)}</a>` : esc(repo.name);
+      return `<tr><td>${name}</td><td>${esc(s.number(repo.commits))}</td><td>${esc(s.number(repo.ins))}</td><td>${esc(s.number(repo.del))}</td><td>${esc(s.number(repo.activeDays))}</td><td>${esc(s.date(repo.first))}</td><td>${esc(s.hourRange(repo.windowStart, 3))}</td><td>${esc(repo.topLanguage ?? "")}</td></tr>`;
+    })
     .join("");
   return `<details><summary>${esc(s.forest.table)}</summary><div class="table-scroll"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div></details>`;
 }
@@ -95,36 +121,57 @@ function letterBody(text: string): string {
 
 export function renderPage(report: Report, s: Strings, options: PageOptions): string {
   const { meta, totals, rhythm } = report;
+  const tree = options.tree;
   const geometry = mainGeometry(report);
-  const elapsed = meta.lastDay + 1;
+  // Days the report covers. A tree planted during the year is measured from the day it was planted.
+  const plantedOn = tree?.repo.bornThisYear && tree.repo.born ? tree.repo.born : null;
+  const elapsed =
+    meta.lastDay + 1 - (plantedOn ? dayOfYear(meta.year, Number(plantedOn.slice(5, 7)), Number(plantedOn.slice(8, 10))) : 0);
   // The last day the report covers. For a past year this is December 31, not the day of the run.
   const today = dayFromIndex(meta.year, meta.lastDay).iso;
+  const pastYear = Number(meta.generatedOn.slice(0, 4)) > meta.year;
   const widestHour = Math.round((geometry.widest * 24) / geometry.samples) % 24;
-  const span = s.weekRange(`${meta.year}-01-01`, today);
+  const span = s.weekRange(dayFromIndex(meta.year, meta.firstWeek * 7).iso, today);
+  const center = meta.firstWeek > 0 ? s.centerPlanted : s.centerJanuary;
+  const bark = pastYear ? s.barkYearEnd : s.barkThisWeek;
   let sectionNumber = 0;
-  const section = (title: string, lead: string, body: string): string => {
+  const section = (title: string, lead: string, body: string, id = ""): string => {
     sectionNumber++;
-    return `<section class="sec"><div class="sec-head"><div><div class="sec-no">${String(sectionNumber).padStart(2, "0")}</div><h2>${esc(title)}</h2></div><p class="sec-lead">${esc(lead)}</p></div>${body}</section>`;
+    return `<section class="sec"${id ? ` id="${id}"` : ""}><div class="sec-head"><div><div class="sec-no">${String(sectionNumber).padStart(2, "0")}</div><h2>${esc(title)}</h2></div><p class="sec-lead">${esc(lead)}</p></div>${body}</section>`;
   };
+
+  // The third tile: how many repositories on the main page, when it was planted on a tree page.
+  let thirdTile = tile(s.number(totals.repos), s.tiles.repos, s.tiles.reposNote(s.number(totals.bornRepos)));
+  if (tree) {
+    const born = tree.repo.born;
+    thirdTile =
+      tree.repo.bornThisYear && born
+        ? tile(s.date(born), s.tree.planted, s.tree.plantedNote(s.number(meta.weeks - meta.firstWeek)))
+        : tile(born ? born.slice(0, 4) : "", s.tree.older, s.tree.olderNote);
+  }
 
   const cover = `<header class="cover">
 <div class="cover-text">
+${tree ? `<a class="back" href="${esc(tree.back)}">← ${esc(s.tree.back)}</a>` : ""}
 <div class="kicker">${renderSeal(meta.year, 44)}<span>${meta.year} · ${cycleName(meta.year)}</span></div>
-<h1>${esc(s.title(meta.year))}</h1>
-${meta.name ? `<div class="byline">${esc(meta.name)}</div>` : ""}
-<p class="lead">${esc(s.lead(s.number(totals.commits)))}</p>
+<h1${tree ? ' class="tree-title"' : ""}>${esc(tree ? tree.repo.name : s.title(meta.year))}</h1>
+<div class="byline">${esc([tree ? s.title(meta.year) : "", meta.name].filter(Boolean).join(" · "))}</div>
+<p class="lead">${esc(tree ? s.tree.lead(s.number(totals.commits)) : s.lead(s.number(totals.commits)))}</p>
 <div class="how">${esc(s.howToRead)}</div>
-<ul class="legend">${s.legend.map((line, index) => `<li>${LEGEND_ICONS[index] ?? ""}<span>${esc(line)}</span></li>`).join("")}</ul>
+<ul class="legend">${s
+    .legend(center, bark)
+    .map((line, index) => `<li>${LEGEND_ICONS[index] ?? ""}<span>${esc(line)}</span></li>`)
+    .join("")}</ul>
 <p class="finding">${esc(s.finding(s.hourRange(rhythm.windowStart, 3), s.percent(rhythm.windowShare)))}</p>
-<div class="actions"><button type="button" id="regrow">${esc(s.regrow)}</button><a href="ring.svg">${esc(s.poster)}</a></div>
+<div class="actions"><button type="button" id="regrow">${esc(s.regrow)}</button>${tree ? "" : `<a href="ring.svg">${esc(s.poster)}</a>`}</div>
 </div>
-<div class="ring-wrap">${renderRing(report, s, geometry)}<script>document.getElementById("ring").classList.add("grow")</script><div id="grow-caption" class="grow-caption" data-span="${esc(span)}">${esc(span)}</div></div>
+<div class="ring-wrap">${renderRing(report, s, geometry)}<script>document.getElementById("ring").classList.add("grow")</script><div class="ring-key"><i></i>${esc(s.busiestKey(s.hourRange(rhythm.windowStart, 3), s.percent(rhythm.windowShare)))}</div><div id="grow-caption" class="grow-caption" data-span="${esc(span)}">${esc(span)}</div></div>
 </header>
-<div class="core"><h3>${esc(s.coreTitle)}</h3><div class="scroll-x">${renderCoreSample(report, s, geometry)}</div><p class="fig-note">${esc(s.coreNote(s.hour(widestHour)))}</p></div>
+<div class="core"><h3>${esc(s.coreTitle)}</h3><div class="scroll-x">${renderCoreSample(report, s, geometry)}</div><p class="fig-note">${esc(s.coreNote(s.hour(widestHour), center))}</p></div>
 <div class="tiles">
-${tile(s.number(totals.commits), s.tiles.commits, span)}
+${tile(s.number(totals.commits), s.tiles.commits, s.weekRange(`${meta.year}-01-01`, today))}
 ${tile(s.number(totals.activeDays), s.tiles.activeDays, s.tiles.activeDaysNote(s.number(elapsed)))}
-${tile(s.number(totals.repos), s.tiles.repos, s.tiles.reposNote(s.number(totals.bornRepos)))}
+${thirdTile}
 ${report.streak ? tile(s.number(report.streak.days), s.tiles.streak, `${s.date(report.streak.start)} ~ ${s.date(report.streak.end)}`, s.tiles.streakUnit) : ""}
 ${tile(s.compact(totals.ins), s.tiles.lines, s.tiles.linesNote(s.compact(totals.del)))}
 ${tile(s.compact(totals.filesTouched), s.tiles.files, s.tiles.filesNote)}
@@ -152,22 +199,26 @@ ${tile(s.compact(totals.filesTouched), s.tiles.files, s.tiles.filesNote)}
     .filter(Boolean)
     .join(" ");
   const notes: string[] = [];
+  const subjectList = (subjects: string[]): string => {
+    const items = subjects.filter(Boolean).map((subject) => `<li>${esc(subject)}</li>`);
+    return items.length > 0 ? `<ul>${items.join("")}</ul>` : "";
+  };
   if (report.busiestDay) {
-    const repos = report.busiestDay.repos.map(([name, count]) => `${name} ${s.number(count)}`).join(" · ");
+    const repos = tree ? "" : report.busiestDay.repos.map(([name, count]) => `${name} ${s.number(count)}`).join(" · ");
     notes.push(
-      `<div class="note"><h3>${esc(s.year.busiest)}</h3><p>${esc(s.year.busiestLead(s.date(report.busiestDay.date), s.number(report.busiestDay.commits)))}</p><ul><li>${esc(repos)}</li>${report.busiestDay.subjects.map((subject) => `<li>${esc(subject)}</li>`).join("")}</ul></div>`,
+      `<div class="note"><h3>${esc(s.year.busiest)}</h3><p>${esc(s.year.busiestLead(s.date(report.busiestDay.date), s.number(report.busiestDay.commits)))}</p>${subjectList([repos, ...report.busiestDay.subjects])}</div>`,
     );
   }
   if (report.firstCommit) {
     const first = report.firstCommit;
     notes.push(
-      `<div class="note"><h3>${esc(s.year.first)}</h3><p>${esc(s.year.firstLead(s.date(first.date), first.time, first.repo))}</p><ul><li>${esc(first.subject)}</li></ul></div>`,
+      `<div class="note"><h3>${esc(s.year.first)}</h3><p>${esc(s.year.firstLead(s.date(first.date), first.time, first.repo))}</p>${subjectList([first.subject])}</div>`,
     );
   }
   if (report.lastCommit) {
     const last = report.lastCommit;
     notes.push(
-      `<div class="note"><h3>${esc(s.year.latest)}</h3><p>${esc(s.year.firstLead(s.date(last.date), last.time, last.repo))}</p><ul><li>${esc(last.subject)}</li></ul></div>`,
+      `<div class="note"><h3>${esc(s.year.latest)}</h3><p>${esc(s.year.firstLead(s.date(last.date), last.time, last.repo))}</p>${subjectList([last.subject])}</div>`,
     );
   }
   const year = section(
@@ -176,13 +227,27 @@ ${tile(s.compact(totals.filesTouched), s.tiles.files, s.tiles.filesNote)}
     `<figure class="fig wide cal"><h3>${esc(s.year.calendar)}</h3><div class="scroll-x">${calendarHeat(report, s)}</div>${heatLegend(s)}</figure><div class="grid2">${figure(s.year.months, monthBars(report, s))}<div class="notes">${notes.join("")}</div></div>`,
   );
 
-  const forest = section(
-    s.forest.title,
-    s.forest.lead(s.number(totals.repos), s.number(totals.bornRepos)),
-    `${renderForest(report, s)}<p class="fig-note">${esc(s.forest.order)}</p>${repoTable(report, s)}`,
-  );
+  let forest = "";
+  if (!tree) {
+    const night = report.repos.filter(leansToNight).length;
+    const forestNotes = [
+      s.forest.order,
+      night > 0 ? s.forest.night(s.number(night)) : "",
+      options.links ? s.forest.open : "",
+    ].filter(Boolean);
+    forest = section(
+      s.forest.title,
+      s.forest.lead(s.number(totals.repos), s.number(totals.bornRepos)),
+      `${renderForest(report, s, options.links)}<p class="fig-note">${esc(forestNotes.join(" "))}</p>${repoTable(report, s, options.links)}`,
+      "forest",
+    );
+  }
 
   const topType = report.types[0];
+  const workFigures = [
+    report.scopes.length > 0 ? figure(s.work.scopes, chips(report.scopes, s, true)) : "",
+    report.emojis.length > 0 ? figure(s.work.emojis, chips(report.emojis, s)) : "",
+  ].filter(Boolean);
   const work = section(
     s.work.title,
     topType ? s.work.lead(s.percent(report.conventionalShare), topType[0], s.number(topType[1])) : "",
@@ -207,12 +272,12 @@ ${tile(s.compact(totals.filesTouched), s.tiles.files, s.tiles.filesNote)}
         })),
       ),
       s.work.languagesNote,
-    )}</div><div class="grid2">${figure(s.work.scopes, chips(report.scopes, s, true))}${report.emojis.length > 0 ? figure(s.work.emojis, chips(report.emojis, s)) : ""}</div>`,
+    )}</div>${workFigures.length > 0 ? `<div class="grid2">${workFigures.join("")}</div>` : ""}`,
   );
 
   let claude = "";
   const sessions = report.sessions;
-  if (sessions) {
+  if (sessions && !tree) {
     const prose = [
       sessions.busiestDay
         ? s.claude.busiest(
@@ -221,9 +286,17 @@ ${tile(s.compact(totals.filesTouched), s.tiles.files, s.tiles.filesNote)}
             s.number(sessions.busiestDay.sessions),
           )
         : "",
+      sessions.peak && sessions.peak.sessions >= 2
+        ? s.claude.peak(s.date(sessions.peak.date), sessions.peak.time, s.number(sessions.peak.sessions))
+        : "",
       sessions.longest
         ? s.claude.longest(sessions.longest.project, s.date(sessions.longest.date), sessions.longest.hours.toFixed(1))
         : "",
+    ].filter(Boolean);
+    const lists = [
+      sessions.skills.length > 0 ? figure(s.claude.skillList, chips(sessions.skills, s, true)) : "",
+      sessions.agents.length > 0 ? figure(s.claude.agentList, chips(sessions.agents, s, true)) : "",
+      sessions.models.length > 0 ? figure(s.claude.modelList, chips(sessions.models, s, true)) : "",
     ].filter(Boolean);
     claude = section(
       s.claude.title,
@@ -260,12 +333,17 @@ ${tile(s.compact(sessions.outputTokens), s.claude.tokens, s.claude.tokensNote)}
           })),
           { color: theme.indigo },
         ),
-      )}<div class="notes">${figure(s.claude.skillList, chips(sessions.skills, s, true))}${figure(s.claude.agentList, chips(sessions.agents, s, true))}${figure(s.claude.modelList, chips(sessions.models, s, true))}</div></div>`,
+      )}<div class="notes">${lists.join("")}</div></div>`,
     );
   }
 
-  const letter = options.letter
-    ? `<section class="sec"><div class="sec-head"><div><div class="sec-no">${String(++sectionNumber).padStart(2, "0")}</div><h2>${esc(s.letter.title)}</h2></div><p class="sec-lead"></p></div><div class="letter">${letterBody(fillLetter(options.letter, report, s))}</div></section>`
+  const letter =
+    options.letter && !tree
+      ? `<section class="sec"><div class="sec-head"><div><div class="sec-no">${String(++sectionNumber).padStart(2, "0")}</div><h2>${esc(s.letter.title)}</h2></div><p class="sec-lead"></p></div><div class="letter">${letterBody(fillLetter(options.letter, report, s))}</div></section>`
+      : "";
+
+  const treeNav = tree
+    ? `<nav class="tree-nav"><div>${tree.previous ? `<a href="${esc(tree.previous.href)}"><small>← ${esc(s.tree.previous)}</small>${esc(tree.previous.name)}</a>` : ""}</div><div class="mid"><a href="${esc(tree.back)}">${esc(s.tree.back)}</a></div><div class="end">${tree.next ? `<a href="${esc(tree.next.href)}"><small>${esc(s.tree.next)} →</small>${esc(tree.next.name)}</a>` : ""}</div></nav>`
     : "";
 
   const others = report.others.map(([name, count]) => `${name} ${s.number(count)}`).join(" · ");
@@ -279,7 +357,7 @@ ${tile(s.compact(sessions.outputTokens), s.claude.tokens, s.claude.tokensNote)}
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(s.pageTitle(meta.year, meta.name))}</title>
+<title>${esc(tree ? s.tree.pageTitle(tree.repo.name, meta.year) : s.pageTitle(meta.year, meta.name))}</title>
 <style>${STYLE}</style>
 </head>
 <body>
@@ -291,6 +369,7 @@ ${forest}
 ${work}
 ${claude}
 ${letter}
+${treeNav}
 ${colophon}
 </main>
 <div id="tip" hidden></div>

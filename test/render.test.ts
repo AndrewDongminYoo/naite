@@ -4,7 +4,8 @@ import { analyze } from "../src/analyze.ts";
 import type { RawCommit } from "../src/git.ts";
 import { CLIENT } from "../src/render/client.ts";
 import { fillLetter, renderPage } from "../src/render/page.ts";
-import { renderPoster } from "../src/render/ring.ts";
+import { leansToNight, plantingOrder, renderPoster } from "../src/render/ring.ts";
+import { pageSlugs } from "../src/render/slug.ts";
 import { stringsFor } from "../src/render/strings.ts";
 import { cycleName, esc, heat, mix, quantiles, theme } from "../src/render/svg.ts";
 import type { Report } from "../src/report.ts";
@@ -181,4 +182,115 @@ test("a heat map of mostly equal days keeps the common value light", () => {
   assert.equal(heat(1, cuts), theme.wood[1]);
   assert.equal(heat(50, cuts), theme.wood[5]);
   assert.equal(heat(7, []), theme.wood[1]);
+});
+
+test("page file names are safe and never collide", () => {
+  const slugs = pageSlugs(["~", ".claude", "a/app", "App", "app", "blog.example.kr", "한글", "--x--"]);
+  assert.deepEqual(
+    [...slugs.entries()],
+    [
+      ["~", "home"],
+      [".claude", "claude"],
+      ["a/app", "a-app"],
+      ["App", "App"],
+      ["app", "app-2"],
+      ["blog.example.kr", "blog.example.kr"],
+      ["한글", "repo"],
+      ["--x--", "x"],
+    ],
+  );
+});
+
+test("a tree page is about one repository and links back to the forest", () => {
+  const s = stringsFor("ko");
+  const whole = fixture();
+  const repo = whole.repos.find((entry) => entry.name === "alpha");
+  assert.ok(repo);
+  // Alpha was planted on January 5 and has commits on January 5 and March 10.
+  const own = analyze(
+    [
+      {
+        repo: "alpha",
+        hash: "t1",
+        email: "me@example.com",
+        author: "Me",
+        when: "2026-03-10T09:30:00+09:00",
+        subject: "fix: tree page",
+        changes: [],
+      },
+    ],
+    new Map([["alpha", "2026-03-10T09:30:00+09:00"]]),
+    { ...BASE, today: { year: 2026, month: 12, day: 25 }, trimToFirstCommit: true },
+  );
+  const html = renderPage(own, s, {
+    letter: "편지는 나무 페이지에 싣지 않습니다.\n\nClaude",
+    tree: { repo, back: "../index.html#forest", previous: null, next: { name: "beta & co", href: "beta.html" } },
+  });
+  assert.ok(html.includes('<h1 class="tree-title">alpha</h1>'));
+  assert.ok(html.includes("<title>alpha · 2026년의 나이테</title>"));
+  assert.ok(html.includes('<a class="back" href="../index.html#forest">'));
+  assert.ok(html.includes('<a href="beta.html">') && html.includes("beta &amp; co"));
+  assert.ok(html.includes(s.centerPlanted));
+  // March 10 is in week 9, so the rings run from week 9 to week 51.
+  assert.equal(own.meta.firstWeek, 9);
+  assert.equal(html.split('class="ring"').length - 1, 52 - 9);
+  assert.ok(html.includes('data-w="9"') && !html.includes('data-w="8"'));
+  assert.ok(!html.includes('class="forest"'));
+  assert.ok(!html.includes('class="letter"'));
+  assert.ok(!html.includes('href="ring.svg"'));
+});
+
+test("the forest links each tree to its page and marks the trees that lean to the night", () => {
+  const s = stringsFor("ko");
+  const at = (repo: string, when: string, index: number): RawCommit => ({
+    repo,
+    hash: `${repo}-${index}`,
+    email: "me@example.com",
+    author: "Me",
+    when,
+    subject: `feat: ${repo} ${index}`,
+    changes: [],
+  });
+  // Owl works around midnight. Lark works in the morning.
+  const report = analyze(
+    [
+      at("owl", "2026-03-02T22:10:00+09:00", 1),
+      at("owl", "2026-03-03T23:30:00+09:00", 2),
+      at("owl", "2026-03-04T00:20:00+09:00", 3),
+      at("owl", "2026-03-05T10:00:00+09:00", 4),
+      at("lark", "2026-03-02T08:10:00+09:00", 1),
+      at("lark", "2026-03-03T09:30:00+09:00", 2),
+      at("lark", "2026-03-04T23:50:00+09:00", 3),
+    ],
+    new Map(),
+    { ...BASE, today: { year: 2026, month: 12, day: 25 } },
+  );
+  const [owl, lark] = ["owl", "lark"].map((name) => report.repos.find((repo) => repo.name === name));
+  assert.ok(owl && lark);
+  assert.equal(owl.windowStart, 22);
+  assert.equal(lark.windowStart, 7);
+  assert.equal(leansToNight(owl), true);
+  assert.equal(leansToNight(lark), false);
+
+  const links = new Map([
+    ["owl", "trees/owl.html"],
+    ["lark", "trees/lark.html"],
+  ]);
+  const html = renderPage(report, s, { letter: null, links });
+  assert.ok(html.includes('<a class="tree-link" href="trees/owl.html">'));
+  assert.ok(html.includes('<td><a href="trees/lark.html">lark</a></td>'));
+  assert.ok(html.includes('<section class="sec" id="forest">'));
+  assert.equal(html.split('class="moon"').length - 1, 1);
+  assert.ok(html.includes(s.forest.night("1")));
+  // Without links the trees are plain figures.
+  assert.ok(!renderPage(report, s, { letter: null }).includes('class="tree-link"'));
+});
+
+test("trees stand in planting order", () => {
+  const report = fixture();
+  // Alpha has a known birth in this year. Beta has no recorded birth, so it counts as an older tree.
+  assert.deepEqual(
+    plantingOrder(report.repos).map((repo) => repo.name),
+    ["beta", "alpha"],
+  );
 });

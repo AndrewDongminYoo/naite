@@ -33,9 +33,10 @@ h1{font-family:var(--serif);font-weight:400;font-size:clamp(44px,5.2vw,74px);lin
 .actions button,.actions a{font:inherit;color:var(--ink-2);background:none;border:0;border-bottom:1px solid var(--ink-3);padding:0 0 1px;cursor:pointer;text-decoration:none}
 .actions button:hover,.actions a:hover{color:var(--ink);border-color:var(--ink)}
 .ring-wrap{min-width:0}
-.grow-caption{min-height:1.6em;margin-top:-6px;text-align:center;font-family:var(--mono);font-size:12.5px;letter-spacing:.02em;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.ring-key{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:-10px;font-size:13.5px;font-weight:600;color:var(--ink)}
+.ring-key i{width:26px;height:4px;border-radius:2px;background:var(--seal)}
+.grow-caption{min-height:1.6em;margin-top:4px;text-align:center;font-family:var(--mono);font-size:12.5px;letter-spacing:.02em;color:var(--ink-3);font-variant-numeric:tabular-nums}
 .dial-label{font-size:21px!important}
-.dial-callout{font-size:23px!important;fill:var(--ink)!important}
 
 .core{margin-top:8px}
 .scroll-x{overflow-x:auto}
@@ -46,6 +47,7 @@ h1{font-family:var(--serif);font-weight:400;font-size:clamp(44px,5.2vw,74px);lin
 .tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0 20px;border-top:1px solid var(--ink);margin-top:44px}
 .tile{padding:16px 0 0}
 .tile-num{font-family:var(--serif);font-size:clamp(30px,3.5vw,46px);line-height:1.15;font-variant-numeric:tabular-nums lining-nums;white-space:nowrap}
+.tile-num.long{font-size:clamp(20px,2.2vw,30px);line-height:1.75}
 .tile-num small{font-family:var(--sans);font-size:.38em;font-weight:500;color:var(--ink-2);margin-left:3px}
 .tile-label{font-size:13px;font-weight:600;color:var(--ink-2);margin-top:4px}
 .tile-note{font-size:12.5px;color:var(--ink-3)}
@@ -90,6 +92,19 @@ h2{font-family:var(--serif);font-weight:400;font-size:clamp(30px,3.4vw,42px);lin
 .tree-count{font-variant-numeric:tabular-nums;color:var(--ink-2)}
 .tree-origin{color:var(--ink-3);font-size:11.5px}
 .tree:hover .tree-name{color:var(--seal)}
+.tree-link{color:inherit;text-decoration:none;border-radius:8px}
+.tree-link:focus-visible{outline:2px solid var(--seal);outline-offset:4px}
+.moon{display:inline-block;width:9px;height:9px;margin-left:4px;vertical-align:-1px;color:var(--ink-2)}
+.back{display:inline-block;margin-bottom:22px;font-size:13.5px;color:var(--ink-2);text-decoration:none;border-bottom:1px solid var(--ink-3)}
+.back:hover{color:var(--ink);border-color:var(--ink)}
+h1.tree-title{font-size:clamp(30px,3.4vw,48px);line-height:1.2;letter-spacing:-.02em;overflow-wrap:anywhere}
+.tree-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:96px;border-top:1px solid var(--ink);padding-top:16px;font-size:14px}
+.tree-nav a{color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+.tree-nav a:hover{color:var(--seal)}
+.tree-nav small{display:block;font-size:12px;color:var(--ink-3)}
+.tree-nav .mid{text-align:center}
+.tree-nav .end{text-align:right}
+td a{color:inherit;text-decoration:none;border-bottom:1px solid var(--line)}
 
 .bars{display:grid;grid-template-columns:minmax(72px,max-content) minmax(0,1fr) max-content;gap:10px 14px;align-items:center;font-size:13.5px}
 .bar-row{display:contents}

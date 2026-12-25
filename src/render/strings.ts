@@ -51,20 +51,25 @@ const ko = {
   pageTitle: (year: number, name: string): string => (name ? `${year}년의 나이테 · ${name}` : `${year}년의 나이테`),
   lead: (count: string): string => `올해 남긴 커밋 ${count}개를 나무 한 그루의 단면으로 그렸습니다.`,
   howToRead: "읽는 법",
-  legend: [
+  legend: (center: string, bark: string): string[] => [
     "한 바퀴는 하루입니다. 맨 위가 자정이고, 시계 방향으로 시간이 흐릅니다.",
-    "나이테 한 겹은 한 주입니다. 한가운데가 1월이고, 껍질 바로 안쪽이 이번 주입니다.",
+    `나이테 한 겹은 한 주입니다. 한가운데가 ${center}이고, 껍질 바로 안쪽이 ${bark}입니다.`,
     "커밋이 많았던 시각 쪽으로 나이테가 두꺼워집니다.",
   ],
+  centerJanuary: "1월",
+  centerPlanted: "심은 주",
+  barkThisWeek: "이번 주",
+  barkYearEnd: "12월의 마지막 주",
   finding: (range: string, share: string): string =>
     `이 나무는 ${range} 쪽으로 가장 넓게 자랐습니다. 올해 커밋의 ${share}가 이 세 시간 안에 쌓였습니다.`,
+  busiestKey: (range: string, share: string): string => `가장 바빴던 세 시간 ${range} · 커밋의 ${share}`,
   regrow: "다시 자라는 모습 보기",
   poster: "단면만 SVG로 열기",
   ringLabel: (year: number): string => `${year}년 커밋의 시각과 주를 나타낸 나무 단면`,
   weekRange: (start: string, end: string): string => `${ko.date(start)} ~ ${ko.date(end)}`,
   coreTitle: "코어 샘플",
-  coreNote: (hour: string): string =>
-    `단면의 점선을 따라 뽑아낸 조각입니다. 왼쪽 끝이 1월이고 오른쪽 끝이 껍질입니다. 칸이 넓을수록 그 주에 ${hour} 무렵의 커밋이 많았습니다.`,
+  coreNote: (hour: string, center: string): string =>
+    `단면의 점선을 따라 뽑아낸 조각입니다. 왼쪽 끝이 ${center}이고 오른쪽 끝이 껍질입니다. 칸이 넓을수록 그 주에 ${hour} 무렵의 커밋이 많았습니다.`,
 
   tiles: {
     commits: "커밋",
@@ -117,6 +122,9 @@ const ko = {
     lead: (repos: string, born: string): string =>
       `저장소 하나가 나무 한 그루입니다. 나이테의 수는 그 저장소가 올해 살아온 주의 수이고, 단면의 넓이는 커밋 수에 비례합니다. ${repos}그루 가운데 ${born}그루는 올해 심은 나무입니다.`,
     order: "심은 순서대로 놓았습니다. 가운데가 짙은 나무는 올해 이전부터 자라던 나무입니다.",
+    night: (count: string): string =>
+      `가장 바빴던 세 시간이 저녁 6시부터 새벽 5시 사이에 있는 나무에는 달 표시를 붙였고, 모두 ${count}그루입니다.`,
+    open: "나무를 누르면 그 저장소의 단면이 크게 열립니다.",
     planted: (date: string): string => `${date} 심음`,
     since: (year: number): string => `${year}년부터`,
     tip: (
@@ -189,6 +197,20 @@ const ko = {
       `요청이 가장 많았던 날은 ${date}이고, 세션 ${sessions}개에 요청 ${prompts}건을 입력했습니다.`,
     longest: (project: string, date: string, hours: string): string =>
       `가장 오래 일한 세션은 ${date}에 ${project}에서 시작했고, 에이전트가 ${hours}시간 동안 일했습니다.`,
+    peak: (date: string, time: string, count: string): string =>
+      `가장 많은 세션이 동시에 움직이던 때는 ${date} ${time}이고, 그때 세션 ${count}개가 함께 일하고 있었습니다.`,
+  },
+
+  tree: {
+    pageTitle: (name: string, year: number): string => `${name} · ${year}년의 나이테`,
+    lead: (count: string): string => `이 저장소에 올해 남긴 커밋 ${count}개를 나무 한 그루의 단면으로 그렸습니다.`,
+    back: "숲으로 돌아가기",
+    previous: "앞서 심은 나무",
+    next: "다음에 심은 나무",
+    planted: "심은 날",
+    plantedNote: (weeks: string): string => `올해 ${weeks}주째 자라는 중`,
+    older: "처음 심은 해",
+    olderNote: "올해 이전부터 자란 나무",
   },
 
   letter: { title: "편지" },
@@ -231,20 +253,25 @@ const en: Strings = {
   pageTitle: (year, name) => (name ? `The rings of ${year} · ${name}` : `The rings of ${year}`),
   lead: (count) => `${count} commits from this year, drawn as the cross-section of one tree.`,
   howToRead: "How to read it",
-  legend: [
+  legend: (center, bark) => [
     "One turn is one day. Midnight is at the top and time runs clockwise.",
-    "One ring is one week. January is at the center and this week is just under the bark.",
+    `One ring is one week. ${center} is at the center and ${bark} is just under the bark.`,
     "A ring grows thicker toward the hours that held more commits.",
   ],
+  centerJanuary: "January",
+  centerPlanted: "The planting week",
+  barkThisWeek: "this week",
+  barkYearEnd: "the last week of December",
   finding: (range, share) =>
     `This tree grew widest toward ${range}. ${share} of the year's commits landed in those three hours.`,
+  busiestKey: (range, share) => `Busiest three hours ${range} · ${share} of commits`,
   regrow: "Watch it grow again",
   poster: "Open the section as SVG",
   ringLabel: (year) => `Tree cross-section of commits in ${year} by hour and week`,
   weekRange: (start, end) => `${en.date(start)} – ${en.date(end)}`,
   coreTitle: "Core sample",
-  coreNote: (hour) =>
-    `A strip taken along the dotted line of the section. January is on the left and the bark is on the right. A wider cell means more commits around ${hour} in that week.`,
+  coreNote: (hour, center) =>
+    `A strip taken along the dotted line of the section. ${center} is on the left and the bark is on the right. A wider cell means more commits around ${hour} in that week.`,
 
   tiles: {
     commits: "Commits",
@@ -294,6 +321,8 @@ const en: Strings = {
     lead: (repos, born) =>
       `Each repository is one tree. The number of rings is the number of weeks it lived this year, and the area of the section follows its commit count. ${born} of the ${repos} trees were planted this year.`,
     order: "Trees stand in planting order. A dark center marks a tree that was growing before this year.",
+    night: (count) => `A moon marks a tree whose busiest three hours fall between 18:00 and 05:00. There are ${count}.`,
+    open: "Select a tree to open that repository's section.",
     planted: (date) => `planted ${date}`,
     since: (year) => `since ${year}`,
     tip: (name, commits, added, removed, days, peak, language) =>
@@ -356,6 +385,19 @@ const en: Strings = {
       `The day with the most requests was ${date}: ${prompts} requests across ${sessions} sessions.`,
     longest: (project, date, hours) =>
       `The longest session started on ${date} in ${project}, and the agent worked for ${hours} hours.`,
+    peak: (date, time, count) => `The most sessions working at the same moment was ${count}, on ${date} at ${time}.`,
+  },
+
+  tree: {
+    pageTitle: (name, year) => `${name} · The rings of ${year}`,
+    lead: (count) => `${count} commits made in this repository this year, drawn as the cross-section of one tree.`,
+    back: "Back to the forest",
+    previous: "Planted before",
+    next: "Planted after",
+    planted: "Planted",
+    plantedNote: (weeks) => `growing for ${weeks} weeks this year`,
+    older: "First planted",
+    olderNote: "growing since before this year",
   },
 
   letter: { title: "A letter" },

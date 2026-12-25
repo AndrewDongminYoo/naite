@@ -1,10 +1,11 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { analyze } from "./analyze.ts";
+import { analyze, dropCopies, type AnalyzeOptions } from "./analyze.ts";
 import { discoverRepos, git, readBirth, readCommits, repoNames, type RawCommit } from "./git.ts";
 import { renderPage } from "./render/page.ts";
-import { renderPoster } from "./render/ring.ts";
+import { plantingOrder, renderPoster } from "./render/ring.ts";
+import { pageSlugs } from "./render/slug.ts";
 import { type Language, stringsFor } from "./render/strings.ts";
 import { readSessions, summarizeSessions } from "./sessions.ts";
 
@@ -29,8 +30,9 @@ Options
 
 Output
   index.html   The page. One file, no network requests.
+  trees/       One page for each repository, linked from the forest.
   ring.svg     The cross-section alone, sized for print.
-  report.json  The aggregated numbers behind both.
+  report.json  The aggregated numbers behind them.
 `;
 
 type Options = {
@@ -166,14 +168,15 @@ async function main(): Promise<void> {
   for (const line of skipped) log(`Skipped ${line}`);
 
   const now = new Date();
-  const report = analyze(raw, births, {
+  const analyzeOptions: AnalyzeOptions = {
     year: options.year,
     name,
     authors: options.allAuthors ? [] : options.authors,
     today: { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() },
     generatedAt: now.toISOString(),
     repositoriesScanned: dirs.length - skipped.length,
-  });
+  };
+  const report = analyze(raw, births, analyzeOptions);
   log(`${report.totals.commits} commits in ${report.totals.repos} repositories.`);
   if (report.totals.commits === 0) {
     throw new Error(`No commit by ${options.authors.join(", ") || "any author"} in ${options.year}.`);
@@ -198,7 +201,30 @@ async function main(): Promise<void> {
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "report.json"), `${JSON.stringify(report, null, 1)}\n`);
   writeFileSync(join(out, "ring.svg"), renderPoster(report, strings));
-  writeFileSync(join(out, "index.html"), renderPage(report, strings, { letter }));
+
+  // One page for each repository. Its tree in the forest links to it.
+  const order = plantingOrder(report.repos);
+  const slugs = pageSlugs(order.map((repo) => repo.name));
+  const links = new Map(order.map((repo) => [repo.name, `trees/${slugs.get(repo.name)}.html`]));
+  // A commit that two repositories share belongs to the one that was read first, here as in the forest.
+  const unique = dropCopies(raw).kept;
+  mkdirSync(join(out, "trees"), { recursive: true });
+  order.forEach((repo, index) => {
+    const neighbor = (other: (typeof order)[number] | undefined) =>
+      other ? { name: other.name, href: `${slugs.get(other.name)}.html` } : null;
+    const own = analyze(
+      unique.filter((commit) => commit.repo === repo.name),
+      births,
+      { ...analyzeOptions, repositoriesScanned: 1, trimToFirstCommit: repo.bornThisYear },
+    );
+    const page = renderPage(own, strings, {
+      letter: null,
+      tree: { repo, back: "../index.html#forest", previous: neighbor(order[index - 1]), next: neighbor(order[index + 1]) },
+    });
+    writeFileSync(join(out, "trees", `${slugs.get(repo.name)}.html`), page);
+  });
+  writeFileSync(join(out, "index.html"), renderPage(report, strings, { letter, links }));
+  log(`Wrote ${order.length} tree pages.`);
   log(`Wrote ${join(out, "index.html")}`);
 }
 

@@ -7,6 +7,7 @@ import {
   classifyUserContent,
   listTranscripts,
   newSeen,
+  peakOverlap,
   projectOf,
   readSession,
   summarizeSessions,
@@ -312,4 +313,49 @@ test("only top-level transcripts are listed", () => {
   writeFileSync(join(root, "project-a", "notes.txt"), "");
   assert.deepEqual(listTranscripts(root), [join(root, "project-a", "session-1.jsonl")]);
   assert.deepEqual(listTranscripts(join(root, "missing")), []);
+});
+
+test("the peak is the largest number of stretches that overlap", () => {
+  assert.equal(peakOverlap([]), null);
+  assert.deepEqual(peakOverlap([[0, 10]]), { count: 1, at: 0 });
+  assert.deepEqual(
+    peakOverlap([
+      [0, 10],
+      [5, 20],
+      [8, 9],
+      [30, 40],
+    ]),
+    { count: 3, at: 8 },
+  );
+  // Stretches that only touch count as overlapping at that instant.
+  assert.deepEqual(
+    peakOverlap([
+      [0, 10],
+      [10, 20],
+    ]),
+    { count: 2, at: 10 },
+  );
+});
+
+test("a pause over five minutes splits a session into stretches", async () => {
+  const at = (minute: number) => new Date(2026, 10, 3, 9, minute, 0).toISOString();
+  const first = await readSession(
+    transcript([prompt("s1", at(0), "one"), prompt("s2", at(3), "two"), prompt("s3", at(30), "three")]),
+    SCOPE,
+    RANGE,
+    newSeen(),
+  );
+  assert.ok(first);
+  assert.deepEqual(first.stretches, [
+    [Date.parse(at(0)), Date.parse(at(3))],
+    [Date.parse(at(30)), Date.parse(at(30))],
+  ]);
+  const second = await readSession(
+    transcript([prompt("s4", at(1), "four"), prompt("s5", at(2), "five")]),
+    SCOPE,
+    RANGE,
+    newSeen(),
+  );
+  assert.ok(second);
+  assert.deepEqual(summarizeSessions([first, second])?.peak, { sessions: 2, date: "2026-11-03", time: "09:01" });
 });

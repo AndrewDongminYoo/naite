@@ -17,6 +17,8 @@ export type RepoStat = {
   bornThisYear: boolean;
   activeDays: number;
   peakHour: number;
+  /** Start hour of this repository's busiest three-hour window. */
+  windowStart: number;
   topLanguage: string | null;
   topType: string | null;
   firstWeek: number;
@@ -51,6 +53,8 @@ export type SessionReport = {
   models: Pair[];
   projects: { name: string; sessions: number; prompts: number }[];
   busiestDay: { date: string; prompts: number; sessions: number } | null;
+  /** The most sessions that were working at the same moment, and when that first happened. */
+  peak: { sessions: number; date: string; time: string } | null;
   longest: { project: string; date: string; prompts: number; hours: number } | null;
 };
 
@@ -65,6 +69,8 @@ export type Report = {
     lastDay: number;
     daysInYear: number;
     weeks: number;
+    /** First week that is drawn as a ring. It is above 0 only for a repository planted during the year. */
+    firstWeek: number;
     repositoriesScanned: number;
     authors: string[];
     rawCommits: number;

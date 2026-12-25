@@ -12,6 +12,8 @@ export type AnalyzeOptions = {
   today: { year: number; month: number; day: number };
   generatedAt: string;
   repositoriesScanned: number;
+  /** Start the rings at the week of the first commit. Used for one repository that was planted this year. */
+  trimToFirstCommit?: boolean;
 };
 
 type Commit = {
@@ -94,29 +96,41 @@ function moment(commit: Commit): Moment {
 }
 
 /**
- * Keep the commits of one year and drop the copies.
+ * Split commits into the ones to count and their copies.
  * A hash repeats when two clones share history. A rebase or cherry-pick keeps the author,
  * the author date and the subject, so that triple marks a copy inside one repository.
  */
-export function normalize(raw: RawCommit[], year: number, lastDay: number): { commits: Commit[]; dropped: number } {
+export function dropCopies(raw: RawCommit[]): { kept: RawCommit[]; dropped: RawCommit[] } {
   const hashes = new Set<string>();
   const copies = new Set<string>();
-  const commits: Commit[] = [];
-  let dropped = 0;
+  const kept: RawCommit[] = [];
+  const dropped: RawCommit[] = [];
   for (const entry of raw) {
-    const clock = parseWallClock(entry.when);
-    if (!clock || clock.year !== year) continue;
-    const day = dayOfYear(clock.year, clock.month, clock.day);
-    if (day > lastDay) continue;
     const key = `${entry.repo}\u0000${entry.email}\u0000${entry.when}\u0000${entry.subject}`;
     const copy = hashes.has(entry.hash) || copies.has(key);
     // Both marks are recorded even for a dropped copy, so a later clone of either one is caught too.
     hashes.add(entry.hash);
     copies.add(key);
-    if (copy) {
-      dropped++;
-      continue;
-    }
+    (copy ? dropped : kept).push(entry);
+  }
+  return { kept, dropped };
+}
+
+/** Day index of a commit inside the year and up to `lastDay`, or null when it falls outside. */
+function dayInYear(when: string, year: number, lastDay: number): number | null {
+  const clock = parseWallClock(when);
+  if (!clock || clock.year !== year) return null;
+  const day = dayOfYear(clock.year, clock.month, clock.day);
+  return day > lastDay ? null : day;
+}
+
+/** Keep the commits of one year, with their lines counted. */
+function normalize(raw: RawCommit[], year: number, lastDay: number): Commit[] {
+  const commits: Commit[] = [];
+  for (const entry of raw) {
+    const clock = parseWallClock(entry.when);
+    const day = dayInYear(entry.when, year, lastDay);
+    if (!clock || day === null) continue;
 
     let ins = 0;
     let del = 0;
@@ -150,7 +164,7 @@ export function normalize(raw: RawCommit[], year: number, lastDay: number): { co
       languages,
     });
   }
-  return { commits, dropped };
+  return commits;
 }
 
 export function analyze(raw: RawCommit[], births: Map<string, string | null>, options: AnalyzeOptions): Report {
@@ -161,7 +175,9 @@ export function analyze(raw: RawCommit[], births: Map<string, string | null>, op
     options.today.year > year ? totalDays - 1 : dayOfYear(year, options.today.month, options.today.day);
   const weekCount = weekOfDay(lastDay) + 1;
 
-  const { commits: all, dropped } = normalize(raw, year, lastDay);
+  const copies = dropCopies(raw);
+  const all = normalize(copies.kept, year, lastDay);
+  const dropped = copies.dropped.filter((entry) => dayInYear(entry.when, year, lastDay) !== null).length;
   const authors = new Set(options.authors.map((email) => email.toLowerCase()));
   const mine: Commit[] = [];
   const others = new Map<string, number>();
@@ -291,6 +307,7 @@ export function analyze(raw: RawCommit[], births: Map<string, string | null>, op
       bornThisYear: bornDay ? Number(bornDay.slice(0, 4)) === year : false,
       activeDays: repo.days.size,
       peakHour: argmax(repo.hours),
+      windowStart: busiestWindow(repo.hours, 3).start,
       topLanguage: pool[0]?.[0] ?? null,
       topType: ranked(repo.types, 1)[0]?.[0] ?? null,
       firstWeek: repo.firstWeek,
@@ -325,6 +342,7 @@ export function analyze(raw: RawCommit[], births: Map<string, string | null>, op
       lastDay,
       daysInYear: totalDays,
       weeks: weekCount,
+      firstWeek: options.trimToFirstCommit && mine[0] ? mine[0].week : 0,
       repositoriesScanned: options.repositoriesScanned,
       authors: [...authors].sort(),
       rawCommits: raw.length,

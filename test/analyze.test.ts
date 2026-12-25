@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { analyze, busiestWindow, longestRun, type AnalyzeOptions } from "../src/analyze.ts";
+import { analyze, busiestWindow, dropCopies, longestRun, type AnalyzeOptions } from "../src/analyze.ts";
 import type { RawCommit } from "../src/git.ts";
 
 let serial = 0;
@@ -204,4 +204,47 @@ test("conventional types, scopes and emoji are tallied", () => {
   assert.deepEqual(report.scopes, [["ring", 2]]);
   assert.deepEqual(report.emojis, [["✨", 1]]);
   assert.equal(report.conventionalShare, 0.75);
+});
+
+test("a repository's own report counts what the forest counts for it", () => {
+  // Alpha and beta share one commit by hash. It belongs to alpha, which is read first.
+  const shared = commit({ hash: "shared", subject: "feat: shared" });
+  const raw = [shared, commit(), { ...shared, repo: "beta" }, commit({ repo: "beta" })];
+  const whole = analyze(raw, new Map(), OPTIONS);
+  const unique = dropCopies(raw).kept;
+  for (const repo of whole.repos) {
+    const own = analyze(
+      unique.filter((entry) => entry.repo === repo.name),
+      new Map(),
+      OPTIONS,
+    );
+    assert.equal(own.totals.commits, repo.commits, repo.name);
+  }
+  assert.deepEqual(
+    whole.repos.map((repo) => [repo.name, repo.commits]),
+    [
+      ["alpha", 2],
+      ["beta", 1],
+    ],
+  );
+});
+
+test("rings can start at the week of the first commit", () => {
+  // June 20 is day 170, which is week 24.
+  const raw = [commit({ when: "2026-06-20T21:00:00+09:00" }), commit({ when: "2026-08-01T22:00:00+09:00" })];
+  assert.equal(analyze(raw, new Map(), OPTIONS).meta.firstWeek, 0);
+  assert.equal(analyze(raw, new Map(), { ...OPTIONS, trimToFirstCommit: true }).meta.firstWeek, 24);
+  assert.equal(analyze([], new Map(), { ...OPTIONS, trimToFirstCommit: true }).meta.firstWeek, 0);
+});
+
+test("a repository records the start of its busiest three hours", () => {
+  const raw = [
+    commit({ when: "2026-03-02T23:10:00+09:00" }),
+    commit({ when: "2026-03-03T00:20:00+09:00" }),
+    commit({ when: "2026-03-04T00:40:00+09:00" }),
+    commit({ when: "2026-03-05T10:00:00+09:00" }),
+  ];
+  const report = analyze(raw, new Map(), OPTIONS);
+  // Hours 22, 23 and 0 hold three commits, and no earlier window holds more.
+  assert.equal(report.repos[0]?.windowStart, 22);
 });
