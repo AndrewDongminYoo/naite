@@ -1,15 +1,13 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
-import { analyze, dropCopies, type AnalyzeOptions } from "./analyze.ts";
+import { dirname, join, resolve } from "node:path";
+import { analyze, type AnalyzeOptions } from "./analyze.ts";
 import { dayOfYear, daysInYear } from "./dates.ts";
 import { DEMO_EMAIL, demoHistory } from "./demo.ts";
 import { discoverRepos, git, readBirth, readCommits, repoNames, type RawCommit } from "./git.ts";
-import { renderPage } from "./render/page.ts";
-import { plantingOrder, renderPoster } from "./render/ring.ts";
-import { pageSlugs } from "./render/slug.ts";
 import { type Language, stringsFor } from "./render/strings.ts";
 import { readSessions, summarizeSessions } from "./sessions.ts";
+import { buildSite } from "./site.ts";
 
 const USAGE = `naite: draw a year of git history as the cross-section of a tree
 
@@ -27,7 +25,10 @@ Options
   --sessions <dir>         Claude Code transcript directory. Default: ~/.claude/projects.
   --no-sessions            Do not read Claude Code transcripts.
   --letter <file>          Plain-text letter printed at the end. Blank lines separate paragraphs.
-  --out <dir>              Output directory. Default: ./out/<year>, or ./out/demo with --demo.
+  --out <dir>              Output directory. Default: ./out/<year>, ./out/<year>-public with --redact,
+                           or ./out/demo with --demo.
+  --redact                 Write pages that are safe to publish: repository names are replaced,
+                           and commit subjects, scopes, other authors and skill names are removed.
   --demo                   Draw an invented year instead of reading any repository.
   --help                   Print this text.
 
@@ -50,6 +51,7 @@ type Options = {
   letter: string | null;
   out: string | null;
   demo: boolean;
+  redact: boolean;
 };
 
 function parseArgs(argv: string[]): Options | null {
@@ -65,6 +67,7 @@ function parseArgs(argv: string[]): Options | null {
     letter: null,
     out: null,
     demo: false,
+    redact: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i] as string;
@@ -116,6 +119,9 @@ function parseArgs(argv: string[]): Options | null {
         break;
       case "--demo":
         options.demo = true;
+        break;
+      case "--redact":
+        options.redact = true;
         break;
       default:
         throw new Error(`Unknown option ${flag}. Run with --help.`);
@@ -225,45 +231,16 @@ async function main(): Promise<void> {
   }
 
   const letter = options.letter ? readFileSync(resolve(options.letter), "utf8") : null;
-  const out = resolve(options.out ?? join("out", options.demo ? "demo" : String(options.year)));
-  mkdirSync(out, { recursive: true });
-  writeFileSync(join(out, "report.json"), `${JSON.stringify(report, null, 1)}\n`);
-  writeFileSync(join(out, "ring.svg"), renderPoster(report, strings));
-
-  // One page for each repository. Its tree in the forest links to it.
-  const order = plantingOrder(report.repos);
-  const slugs = pageSlugs(order.map((repo) => repo.name));
-  const links = new Map(order.map((repo) => [repo.name, `trees/${slugs.get(repo.name)}.html`]));
-  // A commit that two repositories share belongs to the one that was read first, here as in the forest.
-  const copies = dropCopies(raw);
-  mkdirSync(join(out, "trees"), { recursive: true });
-  order.forEach((repo, index) => {
-    const neighbor = (other: (typeof order)[number] | undefined) =>
-      other ? { name: other.name, href: `${slugs.get(other.name)}.html` } : null;
-    const own = analyze(
-      copies.kept.filter((commit) => commit.repo === repo.name),
-      births,
-      {
-        ...analyzeOptions,
-        repositoriesScanned: 1,
-        firstWeek: repo.firstWeek,
-        droppedCopies: copies.dropped.filter((commit) => commit.repo === repo.name),
-      },
-    );
-    const page = renderPage(own, strings, {
-      letter: null,
-      tree: {
-        repo,
-        back: "../index.html#forest",
-        previous: neighbor(order[index - 1]),
-        next: neighbor(order[index + 1]),
-      },
-    });
-    writeFileSync(join(out, "trees", `${slugs.get(repo.name)}.html`), page);
-  });
-  writeFileSync(join(out, "index.html"), renderPage(report, strings, { letter, links }));
-  log(`Wrote ${order.length} tree pages.`);
-  log(`Wrote ${join(out, "index.html")}`);
+  const fallback = options.demo ? "demo" : `${options.year}${options.redact ? "-public" : ""}`;
+  const out = resolve(options.out ?? join("out", fallback));
+  const files = buildSite({ raw, births, report, analyzeOptions, strings, letter, redact: options.redact });
+  for (const [path, content] of files) {
+    const target = join(out, path);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, content);
+  }
+  log(`Wrote ${files.size} files to ${out}`);
+  log(`Open ${join(out, "index.html")}`);
 }
 
 main().catch((error: Error) => {
