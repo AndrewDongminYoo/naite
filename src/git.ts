@@ -45,7 +45,14 @@ export function gitArguments(repo: string, args: string[]): string[] {
 export function git(repo: string, args: string[]): Promise<string> {
   return new Promise((resolveOutput, reject) => {
     const child = spawn("git", gitArguments(repo, args), {
-      env: { ...process.env, GIT_NO_LAZY_FETCH: "1", GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" },
+      env: {
+        ...process.env,
+        // The complete list of transports git may use. No transport has this name, and config cannot add one.
+        GIT_ALLOW_PROTOCOL: "none",
+        GIT_NO_LAZY_FETCH: "1",
+        GIT_OPTIONAL_LOCKS: "0",
+        GIT_TERMINAL_PROMPT: "0",
+      },
       stdio: ["ignore", "pipe", "pipe"],
     });
     const chunks: Buffer[] = [];
