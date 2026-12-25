@@ -1,0 +1,5 @@
+# Generated reports hold private history. They never belong in the repository.
+/out/
+
+.DS_Store
+node_modules/
