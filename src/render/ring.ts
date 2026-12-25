@@ -44,9 +44,7 @@ export function mainGeometry(report: Report): RingGeometry {
 
 function dial(report: Report, s: Strings): string {
   const out: string[] = [];
-  out.push(
-    `<circle cx="${CENTER}" cy="${CENTER}" r="${DIAL}" fill="none" stroke="${theme.line}" stroke-width="1"/>`,
-  );
+  out.push(`<circle cx="${CENTER}" cy="${CENTER}" r="${DIAL}" fill="none" stroke="${theme.line}" stroke-width="1"/>`);
   for (let hour = 0; hour < 24; hour++) {
     const major = hour % 3 === 0;
     const [x1, y1] = pointAtHour(CENTER, CENTER, DIAL, hour);
@@ -175,9 +173,7 @@ export function renderCoreSample(report: Report, s: Strings, geometry: RingGeome
       );
       // Label a month only where it has room. The early months are thin.
       if (x0 - lastLabel >= 44) {
-        out.push(
-          `<text x="${round(x0)}" y="${top + height + 24}" class="core-label">${esc(s.month(month))}</text>`,
-        );
+        out.push(`<text x="${round(x0)}" y="${top + height + 24}" class="core-label">${esc(s.month(month))}</text>`);
         lastLabel = x0;
       }
     }
@@ -205,14 +201,23 @@ export function renderMonthShapes(report: Report, s: Strings): string {
     );
     let label = "";
     if (total > 0) {
-      const geometry = buildRings([hours], { outer: radius, core: 0, samples: 60, sigma: 1.1, power: 1, roundness: 0.18 });
+      const geometry = buildRings([hours], {
+        outer: radius,
+        core: 0,
+        samples: 60,
+        sigma: 1.1,
+        power: 1,
+        roundness: 0.18,
+      });
       parts.push(
         `<path d="${ringPath(geometry.radii[0] as number[], cx, cy)}" fill="${theme.wood[3]}" stroke="${theme.grain}" stroke-width="1"/>`,
       );
       parts.push(`<circle cx="${cx}" cy="${cy}" r="2" fill="${theme.bark}"/>`);
       label = s.hourRange(busiestWindow(hours, 3).start, 3);
     }
-    parts.push(`<text x="${cx}" y="${cy + radius + 26}" class="shape-month" text-anchor="middle">${esc(s.month(month))}</text>`);
+    parts.push(
+      `<text x="${cx}" y="${cy + radius + 26}" class="shape-month" text-anchor="middle">${esc(s.month(month))}</text>`,
+    );
     parts.push(`<text x="${cx}" y="${cy + radius + 45}" class="shape-note" text-anchor="middle">${esc(label)}</text>`);
     const tip = [s.month(month), s.commits(total), label].filter(Boolean).join("\n");
     out.push(

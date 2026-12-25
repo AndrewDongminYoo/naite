@@ -41,7 +41,9 @@ export function hourBars(report: Report, s: Strings): string {
       `<rect class="hit" x="${round(8 + hour * step)}" y="20" width="${round(step)}" height="${baseline - 20}" data-tip="${esc(s.day.hourTip(hour, s.number(value)))}"/>`,
     );
   }
-  out.push(`<line x1="8" y1="${baseline}" x2="${width - 8}" y2="${baseline}" stroke="${theme.line}" stroke-width="1"/>`);
+  out.push(
+    `<line x1="8" y1="${baseline}" x2="${width - 8}" y2="${baseline}" stroke="${theme.line}" stroke-width="1"/>`,
+  );
   return `<svg class="chart" viewBox="0 0 ${width} 206" role="img" aria-label="${esc(s.day.hours)}">${out.join("")}</svg>`;
 }
 
@@ -148,7 +150,9 @@ export function monthBars(report: Report, s: Strings): string {
       `<rect class="hit" x="${round(8 + index * step)}" y="20" width="${round(step)}" height="${baseline - 20}" data-tip="${esc(s.year.monthTip(s.month(index + 1), s.number(month.commits), s.number(month.ins), s.number(month.del)))}"/>`,
     );
   });
-  out.push(`<line x1="8" y1="${baseline}" x2="${width - 8}" y2="${baseline}" stroke="${theme.line}" stroke-width="1"/>`);
+  out.push(
+    `<line x1="8" y1="${baseline}" x2="${width - 8}" y2="${baseline}" stroke="${theme.line}" stroke-width="1"/>`,
+  );
   return `<svg class="chart" viewBox="0 0 ${width} 206" role="img" aria-label="${esc(s.year.months)}">${out.join("")}</svg>`;
 }
 

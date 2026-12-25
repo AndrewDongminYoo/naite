@@ -95,7 +95,12 @@ test("two repositories with the same directory name get different names", () => 
 test("every git call turns off the programs a repository's config could name", () => {
   const args = gitArguments("/code/alpha", ["log", "--all"]);
   const settings = args.filter((_, index) => args[index - 1] === "-c");
-  for (const setting of ["core.fsmonitor=false", "core.hooksPath=/dev/null", "log.showSignature=false", "protocol.allow=never"]) {
+  for (const setting of [
+    "core.fsmonitor=false",
+    "core.hooksPath=/dev/null",
+    "log.showSignature=false",
+    "protocol.allow=never",
+  ]) {
     assert.ok(settings.includes(setting), setting);
   }
   // The settings come before -C, and the command comes last.

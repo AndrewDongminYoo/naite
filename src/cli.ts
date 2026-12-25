@@ -252,7 +252,12 @@ async function main(): Promise<void> {
     );
     const page = renderPage(own, strings, {
       letter: null,
-      tree: { repo, back: "../index.html#forest", previous: neighbor(order[index - 1]), next: neighbor(order[index + 1]) },
+      tree: {
+        repo,
+        back: "../index.html#forest",
+        previous: neighbor(order[index - 1]),
+        next: neighbor(order[index + 1]),
+      },
     });
     writeFileSync(join(out, "trees", `${slugs.get(repo.name)}.html`), page);
   });

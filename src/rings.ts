@@ -127,5 +127,11 @@ export function ringPath(radii: number[], cx: number, cy: number, grow = 0): str
 /** The same ring as straight segments. Small drawings use this to stay light. */
 export function ringPolygon(radii: number[], cx: number, cy: number, grow = 0): string {
   const n = radii.length;
-  return radii.map((radius, k) => pointAt(cx, cy, radius + grow, k, n).map(fixed).join(",")).join(" ");
+  return radii
+    .map((radius, k) =>
+      pointAt(cx, cy, radius + grow, k, n)
+        .map(fixed)
+        .join(","),
+    )
+    .join(" ");
 }

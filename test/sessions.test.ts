@@ -49,7 +49,11 @@ test("a working directory maps to its project, or to nothing outside the scope",
 });
 
 test("the home directory as a root claims nothing below it", () => {
-  const scope: SessionScope = { repos: [{ dir: "/home/me/.config-repo", name: ".config-repo" }], roots: ["/home/me"], home: "/home/me" };
+  const scope: SessionScope = {
+    repos: [{ dir: "/home/me/.config-repo", name: ".config-repo" }],
+    roots: ["/home/me"],
+    home: "/home/me",
+  };
   assert.equal(projectOf("/home/me/work/secret", scope), null);
   assert.equal(projectOf("/home/me", scope), null);
   assert.equal(projectOf("/home/me/.config-repo", scope), ".config-repo");
@@ -300,7 +304,13 @@ test("a session belongs to each day that received one of its requests", async ()
   const eve = new Date(2026, 10, 1, 23, 50, 0).toISOString();
   const first = await readSession(
     transcript([
-      { type: "assistant", cwd: ALPHA, uuid: "a0", timestamp: eve, message: { id: "m0", model: "claude-test", content: [] } },
+      {
+        type: "assistant",
+        cwd: ALPHA,
+        uuid: "a0",
+        timestamp: eve,
+        message: { id: "m0", model: "claude-test", content: [] },
+      },
       prompt("u1", day(0), "one"),
       prompt("u2", day(1), "two"),
     ]),
