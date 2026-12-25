@@ -57,17 +57,18 @@ node src/cli.ts \
 | File          | Content                                                              |
 | ------------- | -------------------------------------------------------------------- |
 | `index.html`  | The page. One file. It makes no network request.                     |
+| `trees/`      | One page for each repository, linked from its tree in the forest.    |
 | `ring.svg`    | The cross-section alone on paper, with a title block. It prints.     |
-| `report.json` | The aggregated numbers behind both.                                  |
+| `report.json` | The aggregated numbers behind the main page.                         |
 
 The page has these parts:
 
 1. The cross-section, with a core sample taken along its widest direction.
 2. The shape of a day: commits by hour, by weekday and hour, and the direction each month leaned.
 3. The shape of the year: a calendar, the months, the longest streak and the busiest day.
-4. The forest: one small tree for each repository. The number of rings is its age in weeks and the area follows its commit count.
+4. The forest: one small tree for each repository. The number of rings is its age in weeks and the area follows its commit count. A moon marks a tree whose busiest three hours fall between 18:00 and 05:00. Select a tree to open the page of that repository.
 5. The work: commit types, scopes, languages.
-6. Claude Code sessions, when transcripts are found.
+6. Claude Code sessions, when transcripts are found: requests, tool calls, working time, and the most sessions that worked at the same moment.
 7. A letter, when you give one.
 
 ## What is counted
@@ -78,6 +79,7 @@ The page has these parts:
 - Only the authors you name are counted. The page lists how many commits by other authors were left out.
 - Line counts leave out lock files, generated sources, build output and binary files. The patterns are in `src/classify.ts`.
 - A week is seven days counted from January 1. It is not an ISO week.
+- On the page of a repository that was planted during the year, the rings start at the week of its first commit.
 - A linked worktree or a submodule holds a `.git` file and repeats history, so it is skipped.
 - Two repositories with the same directory name are shown with their parent directory in front.
 
@@ -118,6 +120,8 @@ The letter may quote numbers from the report, so that it stays true when the pag
 
 - `out/` is in `.gitignore`. A report holds repository names and commit subjects, so do not commit one by accident.
 - The page loads no font, script or image from the network. It uses the fonts already on the machine.
+- Git runs with the settings that let a repository's own config start a program turned off, with no network transport, and with optional locks off. A scanned repository is only read.
+- A partial clone is told not to fetch what it lacks. Git before 2.45 ignores that setting, so use a newer git when you scan a repository that you did not create.
 
 ## Development
 
@@ -134,7 +138,7 @@ node_modules/.bin/tsc --noEmit
 | `src/analyze.ts`      | Turns commits into the report                                 |
 | `src/sessions.ts`     | Reads Claude Code transcripts                                 |
 | `src/rings.ts`        | Geometry of the cross-section                                 |
-| `src/render/`         | SVG, HTML, strings, styles and the client script              |
+| `src/render/`         | SVG, HTML, strings, styles, page file names and the client script |
 | `src/cli.ts`          | Arguments and orchestration                                   |
 
 ### How a ring gets its shape
