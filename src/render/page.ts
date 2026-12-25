@@ -81,7 +81,8 @@ function repoTable(report: Report, s: Strings, links?: Map<string, string>): str
 export function fillLetter(text: string, report: Report, s: Strings): string {
   const largest = report.repos[0];
   const topType = report.types[0];
-  const values: Record<string, string | undefined> = {
+  const values = new Map<string, string | undefined>(
+    Object.entries({
     commits: s.number(report.totals.commits),
     repos: s.number(report.totals.repos),
     bornRepos: s.number(report.totals.bornRepos),
@@ -93,7 +94,8 @@ export function fillLetter(text: string, report: Report, s: Strings): string {
     largestRepoCommits: largest ? s.number(largest.commits) : undefined,
     sessions: report.sessions ? s.number(report.sessions.sessions) : undefined,
     prompts: report.sessions ? s.number(report.sessions.prompts) : undefined,
-  };
+    }),
+  );
   return text.replace(/\{\{\s*([A-Za-z]+)(?::(\d{1,2})-(\d{1,2}))?\s*\}\}/g, (whole, name: string, from?: string, to?: string) => {
     if (name === "hours" && from !== undefined && to !== undefined) {
       const start = Number(from);
@@ -101,7 +103,7 @@ export function fillLetter(text: string, report: Report, s: Strings): string {
       if (start >= end || end > 24) return whole;
       return s.number(report.byHour.slice(start, end).reduce((sum, value) => sum + value, 0));
     }
-    return values[name] ?? whole;
+    return values.get(name) ?? whole;
   });
 }
 
@@ -162,7 +164,7 @@ ${tree ? `<a class="back" href="${esc(tree.back)}">← ${esc(s.tree.back)}</a>` 
     .legend(center, bark)
     .map((line, index) => `<li>${LEGEND_ICONS[index] ?? ""}<span>${esc(line)}</span></li>`)
     .join("")}</ul>
-<p class="finding">${esc(s.finding(s.hourRange(rhythm.windowStart, 3), s.percent(rhythm.windowShare)))}</p>
+<p class="finding">${esc((tree ? s.tree.finding : s.finding)(s.hourRange(rhythm.windowStart, 3), s.percent(rhythm.windowShare)))}</p>
 <div class="actions"><button type="button" id="regrow">${esc(s.regrow)}</button>${tree ? "" : `<a href="ring.svg">${esc(s.poster)}</a>`}</div>
 </div>
 <div class="ring-wrap">${renderRing(report, s, geometry)}<script>document.getElementById("ring").classList.add("grow")</script><div class="ring-key"><i></i>${esc(s.busiestKey(s.hourRange(rhythm.windowStart, 3), s.percent(rhythm.windowShare)))}</div><div id="grow-caption" class="grow-caption" data-span="${esc(span)}">${esc(span)}</div></div>
@@ -190,7 +192,7 @@ ${tile(s.compact(totals.filesTouched), s.tiles.files, s.tiles.filesNote)}
 
   const streakOpen = report.streak?.end === meta.generatedOn;
   const yearLead = [
-    s.year.lead(s.number(elapsed), s.number(totals.activeDays)),
+    (plantedOn ? s.tree.leadPlanted : s.year.lead)(s.number(elapsed), s.number(totals.activeDays)),
     report.streak
       ? s.year.streak(s.date(report.streak.start), s.date(report.streak.end), s.number(report.streak.days))
       : "",

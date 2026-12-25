@@ -138,7 +138,7 @@ export function parseLog(text: string, repo: string): RawCommit[] {
       if (!match) continue;
       const binary = match[1] === "-";
       changes.push({
-        path: finalPath(unquotePath(match[3] as string)),
+        path: unquotePath(finalPath(match[3] as string)),
         ins: binary ? 0 : Number(match[1]),
         del: binary ? 0 : Number(match[2]),
         binary,

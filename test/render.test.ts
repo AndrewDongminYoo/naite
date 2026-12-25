@@ -91,6 +91,8 @@ test("a letter quotes numbers from the report", () => {
   assert.equal(fillLetter("{{topType}} {{topTypeCount}} {{largestRepo}}", report, s), "chore 1 alpha");
   // Unknown names, impossible ranges and values the report does not hold stay as written.
   assert.equal(fillLetter("{{unknown}} {{hours:23-2}} {{sessions}}", report, s), "{{unknown}} {{hours:23-2}} {{sessions}}");
+  // A name that every object inherits is not a placeholder.
+  assert.equal(fillLetter("{{constructor}} {{toString}}", report, s), "{{constructor}} {{toString}}");
   const html = renderPage(report, s, { letter: "올해 커밋은 {{commits}}개입니다.\n\nClaude" });
   assert.ok(html.includes("<p>올해 커밋은 4개입니다.</p>"));
 });
@@ -184,6 +186,20 @@ test("a heat map of mostly equal days keeps the common value light", () => {
   assert.equal(heat(7, []), theme.wood[1]);
 });
 
+test("the busiest group of a heat map takes the darkest step", () => {
+  // Seven days of one commit and three days of two.
+  const few = quantiles([1, 1, 1, 1, 1, 1, 1, 2, 2, 2], 5);
+  assert.deepEqual(few, [1]);
+  assert.equal(heat(1, few), theme.wood[1]);
+  assert.equal(heat(2, few), theme.wood[5]);
+  // One quiet day and four equal busy days still get two colors.
+  const split = quantiles([1, 3, 3, 3, 3], 5);
+  assert.deepEqual(split, [1]);
+  assert.notEqual(heat(1, split), heat(3, split));
+  // Days that are all equal share one color.
+  assert.deepEqual(quantiles([4, 4, 4], 5), []);
+});
+
 test("page file names are safe and never collide", () => {
   const slugs = pageSlugs(["~", ".claude", "a/app", "App", "app", "blog.example.kr", "한글", "--x--"]);
   assert.deepEqual(
@@ -220,7 +236,7 @@ test("a tree page is about one repository and links back to the forest", () => {
       },
     ],
     new Map([["alpha", "2026-03-10T09:30:00+09:00"]]),
-    { ...BASE, today: { year: 2026, month: 12, day: 25 }, trimToFirstCommit: true },
+    { ...BASE, today: { year: 2026, month: 12, day: 25 }, firstWeek: 9 },
   );
   const html = renderPage(own, s, {
     letter: "편지는 나무 페이지에 싣지 않습니다.\n\nClaude",

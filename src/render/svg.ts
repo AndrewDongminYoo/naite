@@ -59,8 +59,13 @@ export function quantiles(values: number[], steps: number): number[] {
   if (sorted.length === 0) return [];
   const cuts: number[] = [];
   for (let i = 1; i < steps; i++) cuts.push(sorted[Math.floor((sorted.length * i) / steps)] as number);
-  // Equal cuts collapse into one. This happens when most values are the same.
-  return [...new Set(cuts)];
+  // Equal cuts collapse into one, which happens when most values are the same.
+  // A cut at the largest value would leave the group above it empty, so it is dropped.
+  const smallest = sorted[0] as number;
+  const largest = sorted[sorted.length - 1] as number;
+  const distinct = [...new Set(cuts)].filter((cut) => cut < largest);
+  // With no cut left, two different values would share one color. Split them at the smallest.
+  return distinct.length === 0 && smallest < largest ? [smallest] : distinct;
 }
 
 /** Color of a value on the wood ramp. Zero is drawn as an empty cell. */

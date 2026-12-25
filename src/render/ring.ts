@@ -224,7 +224,7 @@ export function renderMonthShapes(report: Report, s: Strings): string {
 
 /** Draw one repository as a small section centered in a square of side `box`. */
 function treeOf(repo: RepoStat, weeks: number, radius: number, box: number): string {
-  const from = repo.bornThisYear ? repo.firstWeek : 0;
+  const from = repo.firstWeek;
   const rows = Array.from({ length: Math.max(1, weeks - from) }, () => new Array<number>(24).fill(0));
   for (const [week, hour, count] of repo.cells) {
     const row = rows[week - from];
@@ -255,9 +255,9 @@ function treeOf(repo: RepoStat, weeks: number, radius: number, box: number): str
   ].join("");
 }
 
-/** Repositories in the order they were planted: older trees first, then by first commit of the year. */
+/** Repositories in the order they were planted: older trees first, then by the day each was planted. */
 export function plantingOrder(repos: RepoStat[]): RepoStat[] {
-  const key = (repo: RepoStat) => (repo.bornThisYear ? `1${repo.first}` : `0${repo.born ?? ""}`);
+  const key = (repo: RepoStat) => `${repo.bornThisYear ? 1 : 0}${repo.born ?? ""}`;
   return [...repos].sort((a, b) => key(a).localeCompare(key(b)) || a.name.localeCompare(b.name));
 }
 

@@ -204,6 +204,10 @@ const ko = {
   tree: {
     pageTitle: (name: string, year: number): string => `${name} · ${year}년의 나이테`,
     lead: (count: string): string => `이 저장소에 올해 남긴 커밋 ${count}개를 나무 한 그루의 단면으로 그렸습니다.`,
+    finding: (range: string, share: string): string =>
+      `이 나무는 ${range} 쪽으로 가장 넓게 자랐습니다. 이 저장소에 올해 남긴 커밋의 ${share}가 이 세 시간 안에 쌓였습니다.`,
+    leadPlanted: (elapsed: string, active: string): string =>
+      `심은 날부터 지나온 ${elapsed}일 가운데 ${active}일에 커밋이 있었습니다.`,
     back: "숲으로 돌아가기",
     previous: "앞서 심은 나무",
     next: "다음에 심은 나무",
@@ -391,6 +395,9 @@ const en: Strings = {
   tree: {
     pageTitle: (name, year) => `${name} · The rings of ${year}`,
     lead: (count) => `${count} commits made in this repository this year, drawn as the cross-section of one tree.`,
+    finding: (range, share) =>
+      `This tree grew widest toward ${range}. ${share} of this repository's commits this year landed in those three hours.`,
+    leadPlanted: (elapsed, active) => `${active} of the ${elapsed} days since it was planted had a commit.`,
     back: "Back to the forest",
     previous: "Planted before",
     next: "Planted after",

@@ -57,14 +57,14 @@ function bump(map: Map<string, number>, key: string): void {
 export function projectOf(cwd: string, scope: SessionScope): string | null {
   const dir = resolve(cwd);
   const home = resolve(scope.home);
+  // The innermost repository wins, so a repository nested in another one keeps its own sessions.
+  let innermost: { name: string; depth: number } | null = null;
   for (const repo of scope.repos) {
     const base = resolve(repo.dir);
-    if (base === home) {
-      if (dir === base) return repo.name;
-      continue;
-    }
-    if (dir === base || dir.startsWith(base + sep)) return repo.name;
+    const inside = base === home ? dir === base : dir === base || dir.startsWith(base + sep);
+    if (inside && (!innermost || base.length > innermost.depth)) innermost = { name: repo.name, depth: base.length };
   }
+  if (innermost) return innermost.name;
   for (const root of scope.roots) {
     const base = resolve(root);
     if (base === home) continue;

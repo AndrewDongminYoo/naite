@@ -55,6 +55,19 @@ test("the home directory as a root claims nothing below it", () => {
   assert.equal(projectOf("/home/me/.config-repo", scope), ".config-repo");
 });
 
+test("a session inside a nested repository belongs to the innermost one", () => {
+  const scope: SessionScope = {
+    repos: [
+      { dir: "/code/app", name: "app" },
+      { dir: "/code/app/vendor-lib", name: "vendor-lib" },
+    ],
+    roots: [],
+    home: "/home/me",
+  };
+  assert.equal(projectOf("/code/app/vendor-lib/src", scope), "vendor-lib");
+  assert.equal(projectOf("/code/app/src", scope), "app");
+});
+
 test("a repository keeps the name it was given", () => {
   const scope: SessionScope = { repos: [{ dir: "/code/b/app", name: "b/app" }], roots: [], home: "/home/me" };
   assert.equal(projectOf("/code/b/app/src", scope), "b/app");

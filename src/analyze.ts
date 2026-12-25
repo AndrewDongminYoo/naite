@@ -12,8 +12,10 @@ export type AnalyzeOptions = {
   today: { year: number; month: number; day: number };
   generatedAt: string;
   repositoriesScanned: number;
-  /** Start the rings at the week of the first commit. Used for one repository that was planted this year. */
-  trimToFirstCommit?: boolean;
+  /** First week to draw as a ring. The page of one repository passes that repository's `firstWeek`. */
+  firstWeek?: number;
+  /** Copies that the caller already removed from `raw`. They are added to the count the report states. */
+  droppedCopies?: RawCommit[];
 };
 
 type Commit = {
@@ -177,7 +179,9 @@ export function analyze(raw: RawCommit[], births: Map<string, string | null>, op
 
   const copies = dropCopies(raw);
   const all = normalize(copies.kept, year, lastDay);
-  const dropped = copies.dropped.filter((entry) => dayInYear(entry.when, year, lastDay) !== null).length;
+  const dropped = [...copies.dropped, ...(options.droppedCopies ?? [])].filter(
+    (entry) => dayInYear(entry.when, year, lastDay) !== null,
+  ).length;
   const authors = new Set(options.authors.map((email) => email.toLowerCase()));
   const mine: Commit[] = [];
   const others = new Map<string, number>();
@@ -293,6 +297,13 @@ export function analyze(raw: RawCommit[], births: Map<string, string | null>, op
   const repoStats: RepoStat[] = [...repos.entries()].map(([name, repo]) => {
     const born = births.get(name) ?? null;
     const bornDay = born ? born.slice(0, 10) : null;
+    const bornThisYear = bornDay ? Number(bornDay.slice(0, 4)) === year : false;
+    // A tree planted this year starts its rings at the week it was planted, even when the first
+    // counted commit came later. An older tree has a ring for every week of the year.
+    const plantedWeek =
+      bornThisYear && bornDay
+        ? weekOfDay(dayOfYear(year, Number(bornDay.slice(5, 7)), Number(bornDay.slice(8, 10))))
+        : 0;
     const code = [...repo.languages.entries()].filter(([, lines]) => lines.kind === "code");
     const pool = code.length > 0 ? code : [...repo.languages.entries()];
     pool.sort((a, b) => b[1].ins - a[1].ins);
@@ -304,13 +315,13 @@ export function analyze(raw: RawCommit[], births: Map<string, string | null>, op
       first: repo.first,
       last: repo.last,
       born: bornDay,
-      bornThisYear: bornDay ? Number(bornDay.slice(0, 4)) === year : false,
+      bornThisYear,
       activeDays: repo.days.size,
       peakHour: argmax(repo.hours),
       windowStart: busiestWindow(repo.hours, 3).start,
       topLanguage: pool[0]?.[0] ?? null,
       topType: ranked(repo.types, 1)[0]?.[0] ?? null,
-      firstWeek: repo.firstWeek,
+      firstWeek: bornThisYear ? Math.min(plantedWeek, repo.firstWeek) : 0,
       cells: [...repo.cells.entries()]
         .map(([key, count]): [number, number, number] => [Math.floor(Number(key) / 24), Number(key) % 24, count])
         .sort((a, b) => a[0] - b[0] || a[1] - b[1]),
@@ -342,7 +353,7 @@ export function analyze(raw: RawCommit[], births: Map<string, string | null>, op
       lastDay,
       daysInYear: totalDays,
       weeks: weekCount,
-      firstWeek: options.trimToFirstCommit && mine[0] ? mine[0].week : 0,
+      firstWeek: Math.min(Math.max(0, options.firstWeek ?? 0), weekCount - 1),
       repositoriesScanned: options.repositoriesScanned,
       authors: [...authors].sort(),
       rawCommits: raw.length,

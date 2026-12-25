@@ -21,6 +21,7 @@ export type RepoStat = {
   windowStart: number;
   topLanguage: string | null;
   topType: string | null;
+  /** First week drawn as a ring: the week it was planted when that was this year, otherwise 0. */
   firstWeek: number;
   /** Sparse week by hour counts: [week, hour, commits]. */
   cells: [week: number, hour: number, commits: number][];

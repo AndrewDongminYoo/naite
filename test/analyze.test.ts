@@ -229,12 +229,32 @@ test("a repository's own report counts what the forest counts for it", () => {
   );
 });
 
-test("rings can start at the week of the first commit", () => {
-  // June 20 is day 170, which is week 24.
-  const raw = [commit({ when: "2026-06-20T21:00:00+09:00" }), commit({ when: "2026-08-01T22:00:00+09:00" })];
+test("a tree planted this year starts its rings at the week it was planted", () => {
+  // June 20 is day 170, which is week 24. The first counted commit comes on August 1, in week 30.
+  const raw = [commit({ when: "2026-08-01T22:00:00+09:00" }), commit({ when: "2026-09-01T22:00:00+09:00" })];
+  const planted = analyze(raw, new Map([["alpha", "2026-06-20T21:00:00+09:00"]]), OPTIONS);
+  assert.equal(planted.repos[0]?.firstWeek, 24);
+  // An older tree, or one with no recorded birth, has a ring for every week.
+  assert.equal(analyze(raw, new Map([["alpha", "2024-06-20T21:00:00+09:00"]]), OPTIONS).repos[0]?.firstWeek, 0);
+  assert.equal(analyze(raw, new Map(), OPTIONS).repos[0]?.firstWeek, 0);
+  // A birth recorded after the first counted commit does not hide that commit.
+  assert.equal(analyze(raw, new Map([["alpha", "2026-11-01T09:00:00+09:00"]]), OPTIONS).repos[0]?.firstWeek, 30);
+});
+
+test("the report draws from the week it is told to", () => {
+  const raw = [commit()];
   assert.equal(analyze(raw, new Map(), OPTIONS).meta.firstWeek, 0);
-  assert.equal(analyze(raw, new Map(), { ...OPTIONS, trimToFirstCommit: true }).meta.firstWeek, 24);
-  assert.equal(analyze([], new Map(), { ...OPTIONS, trimToFirstCommit: true }).meta.firstWeek, 0);
+  assert.equal(analyze(raw, new Map(), { ...OPTIONS, firstWeek: 24 }).meta.firstWeek, 24);
+  // The request cannot pass the last week of the report.
+  assert.equal(analyze(raw, new Map(), { ...OPTIONS, firstWeek: 99 }).meta.firstWeek, 51);
+});
+
+test("copies that the caller removed are still counted in the report", () => {
+  const copy = commit({ when: "2026-04-01T09:00:00+09:00" });
+  const outside = commit({ when: "2025-04-01T09:00:00+09:00" });
+  const report = analyze([commit()], new Map(), { ...OPTIONS, droppedCopies: [copy, outside] });
+  assert.equal(report.totals.commits, 1);
+  assert.equal(report.meta.duplicatesDropped, 1);
 });
 
 test("a repository records the start of its busiest three hours", () => {

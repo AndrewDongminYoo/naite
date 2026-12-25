@@ -76,6 +76,9 @@ test("a quoted path is read without its quotes", () => {
   assert.equal(unquotePath("src/plain.ts"), "src/plain.ts");
   const text = `${RS}abc${US}me@example.com${US}Me${US}2026-01-01T00:00:00+09:00${US}fix: quoted\n\n3\t1\t"src/a\\"b.ts"\n`;
   assert.deepEqual(parseLog(text, "alpha")[0]?.changes, [{ path: 'src/a"b.ts', ins: 3, del: 1, binary: false }]);
+  // A rename whose new name is quoted is resolved first, and then the quotes come off.
+  const renamed = `${RS}abc${US}me@example.com${US}Me${US}2026-01-01T00:00:00+09:00${US}fix: renamed\n\n2\t0\ta.ts => "b\\"c.ts"\n`;
+  assert.equal(parseLog(renamed, "alpha")[0]?.changes[0]?.path, 'b"c.ts');
 });
 
 test("two repositories with the same directory name get different names", () => {
