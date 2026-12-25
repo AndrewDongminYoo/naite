@@ -57,7 +57,7 @@ node src/cli.ts \
 | `--repo <dir>`           | One more repository. Repeatable.                                                      |
 | `--author-email <email>` | Author who counts as "mine". Repeatable. The default is `git config user.email`.      |
 | `--all-authors`          | Count every author.                                                                   |
-| `--name <text>`          | Name printed on the page. The default is `git config user.name`.                      |
+| `--name <text>`          | Name printed on the page. The default is `git config user.name`, or no name with `--redact`. |
 | `--lang <ko\|en>`        | Language of the page. The default is `ko`.                                            |
 | `--sessions <dir>`       | Claude Code transcript directory. The default is `~/.claude/projects`.                |
 | `--no-sessions`          | Do not read transcripts.                                                              |
@@ -153,7 +153,9 @@ open out/2026-public/index.html
 A redacted run stops when its output directory already holds a file that it does not write.
 Such a file may be a page from a run that was not redacted, and it would be published with the rest.
 
-The name given with `--name` and the text of `--letter` are yours to choose, and they are printed as you wrote them.
+A redacted run prints a name only when you pass `--name`. It does not fall back to your git identity.
+The text of `--letter` is yours to choose, and it is printed as you wrote it.
+Dates and counts are kept, so a person who knows a public repository well can still match a tree to it.
 `ring.svg` holds no repository name in either kind of run.
 
 ## Privacy

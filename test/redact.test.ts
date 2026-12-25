@@ -249,3 +249,37 @@ test("a redacted run can tell that a directory still holds pages of a plain run"
   }
   assert.deepEqual(unexpectedFiles(clean, redacted.keys()), []);
 });
+
+test("the folded rows hold every type and every tool, also the ones below the rows a page shows", () => {
+  // Fourteen types of the author's own, one commit each, beside the standard ones.
+  let serial = 0;
+  const raw: RawCommit[] = [];
+  const add = (subject: string) =>
+    raw.push({
+      repo: "alpha",
+      hash: `f${serial++}`,
+      email: "me@private.example",
+      author: "Me",
+      when: "2026-06-01T10:00:00+09:00",
+      subject,
+      changes: [],
+    });
+  for (let n = 0; n < 14; n++) add(`custom${String.fromCharCode(97 + n)}: one`);
+  for (let n = 0; n < 20; n++) add(`feat: number ${n}`);
+  const built = analyze(raw, new Map(), OPTIONS);
+  assert.equal(built.types.length, 15);
+  built.sessions = structuredClone(SESSIONS);
+  built.sessions.tools = [
+    ["Bash", 50],
+    ...Array.from({ length: 12 }, (_, n): [string, number] => [`server${n}:tool`, 2]),
+  ];
+  const shown = redact(built, aliasesFor(built));
+  assert.deepEqual(shown.types, [
+    ["feat", 20],
+    ["other", 14],
+  ]);
+  assert.deepEqual(shown.sessions?.tools, [
+    ["Bash", 50],
+    ["MCP", 24],
+  ]);
+});

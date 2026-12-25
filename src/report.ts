@@ -56,6 +56,7 @@ export type SessionReport = {
   activeDays: number;
   byHour: number[];
   byDay: Record<string, number>;
+  /** Every tool, most used first. The page shows the first ten. */
   tools: Pair[];
   skills: Pair[];
   agents: Pair[];
@@ -118,6 +119,7 @@ export type Report = {
   lastCommit: Moment | null;
   busiestDay: { date: string; commits: number; repos: Pair[]; subjects: string[] } | null;
   streak: { days: number; start: string; end: string } | null;
+  /** Every commit type, most used first. The page shows the first twelve. */
   types: Pair[];
   conventionalShare: number;
   scopes: Pair[];

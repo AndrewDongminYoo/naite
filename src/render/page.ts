@@ -280,7 +280,7 @@ ${tile(s.compact(totals.filesTouched), s.tiles.files, s.tiles.filesNote)}
     `<div class="grid2">${figure(
       s.work.types,
       barList(
-        report.types.map(([name, count]) => ({
+        report.types.slice(0, 12).map(([name, count]) => ({
           label: name,
           value: count,
           display: s.number(count),
@@ -339,7 +339,7 @@ ${tile(s.compact(sessions.outputTokens), s.claude.tokens, s.claude.tokensNote)}
 <div class="grid2" style="margin-top:48px">${figure(s.claude.rhythm, sharePair(report, s), s.claude.rhythmNote)}${figure(
         s.claude.toolList,
         barList(
-          sessions.tools.map(([name, count]) => ({
+          sessions.tools.slice(0, 10).map(([name, count]) => ({
             label: name,
             value: count,
             display: s.number(count),

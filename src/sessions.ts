@@ -367,7 +367,7 @@ export function summarizeSessions(all: SessionSummary[]): SessionReport | null {
     activeDays: byDay.size,
     byHour,
     byDay: Object.fromEntries([...byDay.entries()].sort()),
-    tools: ranked(tools, 10),
+    tools: ranked(tools),
     skills: ranked(skills, 8),
     agents: ranked(agents, 6),
     models: ranked(models, 6),

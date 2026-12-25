@@ -407,7 +407,7 @@ export function analyze(raw: RawCommit[], births: Map<string, string | null>, op
     streak: run
       ? { days: run.length, start: dayFromIndex(year, run.start).iso, end: dayFromIndex(year, run.end).iso }
       : null,
-    types: ranked(types, 12),
+    types: ranked(types),
     conventionalShare: total > 0 ? conventional / total : 0,
     scopes: ranked(scopes, 12),
     emojis: ranked(emojis, 10),

@@ -20,7 +20,7 @@ Options
   --repo <dir>             One more repository to read. Repeatable.
   --author-email <email>   Author who counts as "mine". Repeatable. Default: git config user.email.
   --all-authors            Count every author.
-  --name <text>            Name printed on the page. Default: git config user.name.
+  --name <text>            Name printed on the page. Default: git config user.name, or none with --redact.
   --lang <ko|en>           Language of the page. Default: ko.
   --sessions <dir>         Claude Code transcript directory. Default: ~/.claude/projects.
   --no-sessions            Do not read Claude Code transcripts.
@@ -178,7 +178,8 @@ async function main(): Promise<void> {
       if (email) options.authors.push(email);
       else log("No author email is configured, so every author is counted.");
     }
-    name = options.name ?? ((await gitConfig("user.name")) || "");
+    // A page meant for publishing carries a name only when one was given for it.
+    name = options.name ?? (options.redact ? "" : (await gitConfig("user.name")) || "");
 
     dirs = discoverRepos(options.roots, options.repos);
     if (dirs.length === 0) throw new Error("No repository was found. Pass --root or --repo.");
