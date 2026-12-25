@@ -62,7 +62,8 @@ node src/cli.ts \
 | `--sessions <dir>`       | Claude Code transcript directory. The default is `~/.claude/projects`.                |
 | `--no-sessions`          | Do not read transcripts.                                                              |
 | `--letter <file>`        | Plain-text letter printed at the end. Blank lines separate paragraphs.                |
-| `--out <dir>`            | Output directory. The default is `./out/<year>`, or `./out/demo` with `--demo`.       |
+| `--out <dir>`            | Output directory. The default is `./out/<year>`, `./out/<year>-public` with `--redact`, or `./out/demo` with `--demo`. |
+| `--redact`               | Write pages that are safe to publish. See "Publishing".                               |
 | `--demo`                 | Draw an invented year. The same year always gives the same forest.                    |
 
 ## Output
@@ -129,6 +130,29 @@ The letter may quote numbers from the report, so that it stays true when the pag
 | `{{prompts}}`           | Typed requests                                  |
 | `{{hours:21-24}}`       | Commits made from 21:00 up to 24:00             |
 
+## Publishing
+
+A normal run prints repository names and some commit subjects, so it is for your own eyes.
+`--redact` writes a second set of pages that you can publish.
+
+```bash
+node src/cli.ts --root ~/code --redact
+open out/2026-public/index.html
+```
+
+| Part of the report                                       | In a redacted run                                  |
+| -------------------------------------------------------- | -------------------------------------------------- |
+| Repository and project names                             | Replaced with `tree-01`, `tree-02`, in planting order |
+| Commit subjects and scopes                               | Removed                                            |
+| Names of other authors, author emails                    | Removed                                            |
+| Names of skills and subagents                            | Removed                                            |
+| Commit types outside the standard set                    | Counted under `other`                              |
+| Tools that come from a connected server                  | Counted under `MCP`                                |
+| Counts, dates, hours, standard types, languages, models  | Kept                                               |
+
+The name given with `--name` and the text of `--letter` are yours to choose, and they are printed as you wrote them.
+`ring.svg` holds no repository name in either kind of run.
+
 ## Privacy
 
 - `out/` is in `.gitignore`. A report holds repository names and commit subjects, so do not commit one by accident.
@@ -153,6 +177,8 @@ node_modules/.bin/tsc --noEmit
 | `src/demo.ts`         | Invents a year of history for `--demo`                        |
 | `src/rings.ts`        | Geometry of the cross-section                                 |
 | `src/render/`         | SVG, HTML, strings, styles, page file names and the client script |
+| `src/site.ts`         | Builds every output file of one run, without writing it       |
+| `src/redact.ts`       | Makes the copy of a report that is safe to publish            |
 | `src/cli.ts`          | Arguments and orchestration                                   |
 
 ### How a ring gets its shape
