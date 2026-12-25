@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
@@ -32,6 +33,24 @@ const SAFE_CONFIG = [
   "protocol.allow=never",
 ];
 
+/**
+ * The only transport git may use, named freshly for each run.
+ * A fixed name could be matched by a prepared config that defines a helper of that name. A random one cannot.
+ */
+const DENIED_TRANSPORT = `deny-${randomUUID()}`;
+
+/** Environment added to every git call. */
+export function gitEnvironment(): Record<string, string> {
+  return {
+    // The complete list of transports. Config cannot widen it, and nothing answers to this name.
+    GIT_ALLOW_PROTOCOL: DENIED_TRANSPORT,
+    // A partial clone must not fetch what it lacks. Git before 2.45 does not know this variable.
+    GIT_NO_LAZY_FETCH: "1",
+    GIT_OPTIONAL_LOCKS: "0",
+    GIT_TERMINAL_PROMPT: "0",
+  };
+}
+
 /** The full argument list for one git call in `repo`. */
 export function gitArguments(repo: string, args: string[]): string[] {
   return [...SAFE_CONFIG.flatMap((setting) => ["-c", setting]), "-C", repo, ...args];
@@ -45,14 +64,7 @@ export function gitArguments(repo: string, args: string[]): string[] {
 export function git(repo: string, args: string[]): Promise<string> {
   return new Promise((resolveOutput, reject) => {
     const child = spawn("git", gitArguments(repo, args), {
-      env: {
-        ...process.env,
-        // The complete list of transports git may use. No transport has this name, and config cannot add one.
-        GIT_ALLOW_PROTOCOL: "none",
-        GIT_NO_LAZY_FETCH: "1",
-        GIT_OPTIONAL_LOCKS: "0",
-        GIT_TERMINAL_PROMPT: "0",
-      },
+      env: { ...process.env, ...gitEnvironment() },
       stdio: ["ignore", "pipe", "pipe"],
     });
     const chunks: Buffer[] = [];

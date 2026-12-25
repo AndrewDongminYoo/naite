@@ -7,6 +7,7 @@ import {
   discoverRepos,
   finalPath,
   gitArguments,
+  gitEnvironment,
   isRepository,
   parseLog,
   repoName,
@@ -96,6 +97,14 @@ test("every git call turns off the programs a repository's config could name", (
   }
   // The settings come before -C, and the command comes last.
   assert.deepEqual(args.slice(-4), ["-C", "/code/alpha", "log", "--all"]);
+});
+
+test("git may use no transport, and the one allowed name cannot be guessed", () => {
+  const env = gitEnvironment();
+  assert.match(env.GIT_ALLOW_PROTOCOL ?? "", /^deny-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+  assert.equal(env.GIT_NO_LAZY_FETCH, "1");
+  assert.equal(env.GIT_OPTIONAL_LOCKS, "0");
+  assert.equal(env.GIT_TERMINAL_PROMPT, "0");
 });
 
 test("the home directory is named with a tilde", () => {
