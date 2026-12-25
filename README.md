@@ -12,6 +12,10 @@ The tool reads every repository you point it at, and it draws one page that show
 A tree grows wider on the side that gets the light.
 This one grows wider toward the hours you worked.
 
+![The cross-section of an invented year, widest toward the morning](docs/demo.jpg)
+
+The picture shows an invented year, drawn by `--demo`.
+
 ## Run it
 
 Node.js 24 or later runs the TypeScript sources directly.
@@ -20,6 +24,14 @@ There is nothing to build and there are no runtime dependencies.
 ```bash
 node src/cli.ts --root ~/code
 open out/2026/index.html
+```
+
+To see a page before you point the tool at your own repositories, draw an invented year.
+It reads no repository and no transcript.
+
+```bash
+node src/cli.ts --demo
+open out/demo/index.html
 ```
 
 A fuller example:
@@ -50,7 +62,8 @@ node src/cli.ts \
 | `--sessions <dir>`       | Claude Code transcript directory. The default is `~/.claude/projects`.                |
 | `--no-sessions`          | Do not read transcripts.                                                              |
 | `--letter <file>`        | Plain-text letter printed at the end. Blank lines separate paragraphs.                |
-| `--out <dir>`            | Output directory. The default is `./out/<year>`.                                      |
+| `--out <dir>`            | Output directory. The default is `./out/<year>`, or `./out/demo` with `--demo`.       |
+| `--demo`                 | Draw an invented year. The same year always gives the same forest.                    |
 
 ## Output
 
@@ -137,6 +150,7 @@ node_modules/.bin/tsc --noEmit
 | `src/classify.ts`     | Commit subjects, generated files, languages                   |
 | `src/analyze.ts`      | Turns commits into the report                                 |
 | `src/sessions.ts`     | Reads Claude Code transcripts                                 |
+| `src/demo.ts`         | Invents a year of history for `--demo`                        |
 | `src/rings.ts`        | Geometry of the cross-section                                 |
 | `src/render/`         | SVG, HTML, strings, styles, page file names and the client script |
 | `src/cli.ts`          | Arguments and orchestration                                   |
