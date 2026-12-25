@@ -3,7 +3,16 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { discoverRepos, finalPath, isRepository, parseLog, repoName, repoNames, unquotePath } from "../src/git.ts";
+import {
+  discoverRepos,
+  finalPath,
+  gitArguments,
+  isRepository,
+  parseLog,
+  repoName,
+  repoNames,
+  unquotePath,
+} from "../src/git.ts";
 
 const RS = "\x1e";
 const US = "\x1f";
@@ -77,6 +86,16 @@ test("two repositories with the same directory name get different names", () => 
   const deep = repoNames(["/x/team/app", "/y/team/app"], "/home/me");
   assert.equal(deep.get("/x/team/app"), "/x/team/app");
   assert.equal(deep.get("/y/team/app"), "/y/team/app");
+});
+
+test("every git call turns off the programs a repository's config could name", () => {
+  const args = gitArguments("/code/alpha", ["log", "--all"]);
+  const settings = args.filter((_, index) => args[index - 1] === "-c");
+  for (const setting of ["core.fsmonitor=false", "core.hooksPath=/dev/null", "log.showSignature=false", "protocol.allow=never"]) {
+    assert.ok(settings.includes(setting), setting);
+  }
+  // The settings come before -C, and the command comes last.
+  assert.deepEqual(args.slice(-4), ["-C", "/code/alpha", "log", "--all"]);
 });
 
 test("the home directory is named with a tilde", () => {

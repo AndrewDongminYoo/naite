@@ -19,11 +19,33 @@ const RECORD = "\x1e";
 const FIELD = "\x1f";
 const LOG_FORMAT = "%x1e%H%x1f%ae%x1f%an%x1f%ad%x1f%s";
 
-/** Run a read-only git command. Optional locks stay off so a busy repository is never touched. */
+/**
+ * Settings given on the command line, where they win over a repository's own config.
+ * A scanned repository may come from an archive that someone else prepared, and its config
+ * can name programs for git to run. These turn off every such program a read can reach.
+ */
+const SAFE_CONFIG = [
+  "core.quotepath=off",
+  "core.fsmonitor=false",
+  "core.hooksPath=/dev/null",
+  "log.showSignature=false",
+  "protocol.allow=never",
+];
+
+/** The full argument list for one git call in `repo`. */
+export function gitArguments(repo: string, args: string[]): string[] {
+  return [...SAFE_CONFIG.flatMap((setting) => ["-c", setting]), "-C", repo, ...args];
+}
+
+/**
+ * Run a read-only git command.
+ * Optional locks stay off so a busy repository is never touched, a partial clone is not allowed
+ * to fetch what it lacks, and git never stops to ask for a password.
+ */
 export function git(repo: string, args: string[]): Promise<string> {
   return new Promise((resolveOutput, reject) => {
-    const child = spawn("git", ["-c", "core.quotepath=off", "-C", repo, ...args], {
-      env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
+    const child = spawn("git", gitArguments(repo, args), {
+      env: { ...process.env, GIT_NO_LAZY_FETCH: "1", GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" },
       stdio: ["ignore", "pipe", "pipe"],
     });
     const chunks: Buffer[] = [];
@@ -148,6 +170,7 @@ export async function readCommits(dir: string, name: string, since: string): Pro
     "--exclude=refs/notes/*",
     "--all",
     "--no-merges",
+    "--no-show-signature",
     `--since=${since}`,
     "--date=iso-strict",
     `--format=${LOG_FORMAT}`,
@@ -166,6 +189,7 @@ export async function readBirth(dir: string): Promise<string | null> {
       "--exclude=refs/notes/*",
       "--all",
       "--max-parents=0",
+      "--no-show-signature",
       "--date=iso-strict",
       "--format=%ad",
     ]);
