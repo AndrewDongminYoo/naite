@@ -50,30 +50,30 @@ node src/cli.ts \
 
 ## Options
 
-| Option                   | Meaning                                                                               |
-| ------------------------ | ------------------------------------------------------------------------------------- |
-| `--year <yyyy>`          | Year to draw. The default is the current year, drawn up to today.                     |
-| `--root <dir>`           | Directory whose child repositories are read. Repeatable. The default is the current directory. |
-| `--repo <dir>`           | One more repository. Repeatable.                                                      |
-| `--author-email <email>` | Author who counts as "mine". Repeatable. The default is `git config user.email`.      |
-| `--all-authors`          | Count every author.                                                                   |
-| `--name <text>`          | Name printed on the page. The default is `git config user.name`, or no name with `--redact`. |
-| `--lang <ko\|en>`        | Language of the page. The default is `ko`.                                            |
-| `--sessions <dir>`       | Claude Code transcript directory. The default is `~/.claude/projects`.                |
-| `--no-sessions`          | Do not read transcripts.                                                              |
-| `--letter <file>`        | Plain-text letter printed at the end. Blank lines separate paragraphs.                |
+| Option                   | Meaning                                                                                                                |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `--year <yyyy>`          | Year to draw. The default is the current year, drawn up to today.                                                      |
+| `--root <dir>`           | Directory whose child repositories are read. Repeatable. The default is the current directory.                         |
+| `--repo <dir>`           | One more repository. Repeatable.                                                                                       |
+| `--author-email <email>` | Author who counts as "mine". Repeatable. The default is `git config user.email`.                                       |
+| `--all-authors`          | Count every author.                                                                                                    |
+| `--name <text>`          | Name printed on the page. The default is `git config user.name`, or no name with `--redact`.                           |
+| `--lang <ko\|en>`        | Language of the page. The default is `ko`.                                                                             |
+| `--sessions <dir>`       | Claude Code transcript directory. The default is `~/.claude/projects`.                                                 |
+| `--no-sessions`          | Do not read transcripts.                                                                                               |
+| `--letter <file>`        | Plain-text letter printed at the end. Blank lines separate paragraphs.                                                 |
 | `--out <dir>`            | Output directory. The default is `./out/<year>`, `./out/<year>-public` with `--redact`, or `./out/demo` with `--demo`. |
-| `--redact`               | Write pages that are safe to publish. See "Publishing".                               |
-| `--demo`                 | Draw an invented year. The same year always gives the same forest.                    |
+| `--redact`               | Write pages that are safe to publish. See "Publishing".                                                                |
+| `--demo`                 | Draw an invented year. The same year always gives the same forest.                                                     |
 
 ## Output
 
-| File          | Content                                                              |
-| ------------- | -------------------------------------------------------------------- |
-| `index.html`  | The page. One file. It makes no network request.                     |
-| `trees/`      | One page for each repository, linked from its tree in the forest.    |
-| `ring.svg`    | The cross-section alone on paper, with a title block. It prints.     |
-| `report.json` | The aggregated numbers behind the main page.                         |
+| File          | Content                                                           |
+| ------------- | ----------------------------------------------------------------- |
+| `index.html`  | The page. One file. It makes no network request.                  |
+| `trees/`      | One page for each repository, linked from its tree in the forest. |
+| `ring.svg`    | The cross-section alone on paper, with a title block. It prints.  |
+| `report.json` | The aggregated numbers behind the main page.                      |
 
 The page has these parts:
 
@@ -115,20 +115,20 @@ When `~/.claude/projects` exists, the tool reads the session transcripts in it a
 A short final paragraph is set as the signature.
 The letter may quote numbers from the report, so that it stays true when the page is generated again:
 
-| Placeholder             | Value                                           |
-| ----------------------- | ----------------------------------------------- |
-| `{{commits}}`           | Commits counted                                 |
-| `{{repos}}`             | Repositories with a commit                      |
-| `{{bornRepos}}`         | Repositories whose first commit is in this year |
-| `{{activeDays}}`        | Days with a commit                              |
-| `{{streakDays}}`        | Length of the longest streak                    |
-| `{{topType}}`           | Most used commit type                           |
-| `{{topTypeCount}}`      | Commits of that type                            |
-| `{{largestRepo}}`       | Repository with the most commits                |
-| `{{largestRepoCommits}}`| Commits in that repository                      |
-| `{{sessions}}`          | Claude Code sessions                            |
-| `{{prompts}}`           | Typed requests                                  |
-| `{{hours:21-24}}`       | Commits made from 21:00 up to 24:00             |
+| Placeholder              | Value                                           |
+| ------------------------ | ----------------------------------------------- |
+| `{{commits}}`            | Commits counted                                 |
+| `{{repos}}`              | Repositories with a commit                      |
+| `{{bornRepos}}`          | Repositories whose first commit is in this year |
+| `{{activeDays}}`         | Days with a commit                              |
+| `{{streakDays}}`         | Length of the longest streak                    |
+| `{{topType}}`            | Most used commit type                           |
+| `{{topTypeCount}}`       | Commits of that type                            |
+| `{{largestRepo}}`        | Repository with the most commits                |
+| `{{largestRepoCommits}}` | Commits in that repository                      |
+| `{{sessions}}`           | Claude Code sessions                            |
+| `{{prompts}}`            | Typed requests                                  |
+| `{{hours:21-24}}`        | Commits made from 21:00 up to 24:00             |
 
 ## Publishing
 
@@ -140,15 +140,15 @@ node src/cli.ts --root ~/code --redact
 open out/2026-public/index.html
 ```
 
-| Part of the report                                       | In a redacted run                                  |
-| -------------------------------------------------------- | -------------------------------------------------- |
-| Repository and project names                             | Replaced with `tree-01`, `tree-02`, in planting order |
-| Commit subjects and scopes                               | Removed                                            |
-| Names of other authors, author emails                    | Removed                                            |
-| Names of skills and subagents                            | Removed                                            |
-| Commit types outside the standard set                    | Counted under `other`                              |
-| Tools that come from a connected server                  | Counted under `MCP`                                |
-| Counts, dates, hours, standard types, languages, models  | Kept                                               |
+| Part of the report                                      | In a redacted run                                     |
+| ------------------------------------------------------- | ----------------------------------------------------- |
+| Repository and project names                            | Replaced with `tree-01`, `tree-02`, in planting order |
+| Commit subjects and scopes                              | Removed                                               |
+| Names of other authors, author emails                   | Removed                                               |
+| Names of skills and subagents                           | Removed                                               |
+| Commit types outside the standard set                   | Counted under `other`                                 |
+| Tools that come from a connected server                 | Counted under `MCP`                                   |
+| Counts, dates, hours, standard types, languages, models | Kept                                                  |
 
 A redacted run stops when its output directory already holds a file that it does not write.
 Such a file may be a page from a run that was not redacted, and it would be published with the rest.
@@ -173,18 +173,18 @@ node --test "test/**/*.test.ts"
 node_modules/.bin/tsc --noEmit
 ```
 
-| Path                  | Role                                                          |
-| --------------------- | ------------------------------------------------------------- |
-| `src/git.ts`          | Finds repositories and reads `git log`                        |
-| `src/classify.ts`     | Commit subjects, generated files, languages                   |
-| `src/analyze.ts`      | Turns commits into the report                                 |
-| `src/sessions.ts`     | Reads Claude Code transcripts                                 |
-| `src/demo.ts`         | Invents a year of history for `--demo`                        |
-| `src/rings.ts`        | Geometry of the cross-section                                 |
-| `src/render/`         | SVG, HTML, strings, styles, page file names and the client script |
-| `src/site.ts`         | Builds every output file of one run, without writing it       |
-| `src/redact.ts`       | Makes the copy of a report that is safe to publish            |
-| `src/cli.ts`          | Arguments and orchestration                                   |
+| Path              | Role                                                              |
+| ----------------- | ----------------------------------------------------------------- |
+| `src/git.ts`      | Finds repositories and reads `git log`                            |
+| `src/classify.ts` | Commit subjects, generated files, languages                       |
+| `src/analyze.ts`  | Turns commits into the report                                     |
+| `src/sessions.ts` | Reads Claude Code transcripts                                     |
+| `src/demo.ts`     | Invents a year of history for `--demo`                            |
+| `src/rings.ts`    | Geometry of the cross-section                                     |
+| `src/render/`     | SVG, HTML, strings, styles, page file names and the client script |
+| `src/site.ts`     | Builds every output file of one run, without writing it           |
+| `src/redact.ts`   | Makes the copy of a report that is safe to publish                |
+| `src/cli.ts`      | Arguments and orchestration                                       |
 
 ### How a ring gets its shape
 
