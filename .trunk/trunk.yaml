@@ -12,14 +12,24 @@ plugins:
 # Many linters and tools depend on runtimes - configure them here. (https://docs.trunk.io/runtimes)
 runtimes:
   enabled:
+    - go@1.21.0
     - node@24.24.0
     - python@3.14.4
 # This is the section where you manage your linters. (https://docs.trunk.io/check/configuration)
 lint:
+  definitions:
+    - name: pinact
+      commands:
+        - name: upgrade
+          enabled: true
+          # New upstream releases can make unchanged workflow pins outdated.
+          cache_results: false
   enabled:
+    - actionlint@1.17.0
     - git-diff-check
     - markdownlint@0.50.1
     - osv-scanner@2.8.1
+    - pinact@5.0.2
     - prettier@3.10.3
     - trufflehog@3.101.0
     - yamllint@1.38.0
